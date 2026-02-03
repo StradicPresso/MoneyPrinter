@@ -11,8 +11,9 @@ import requests
 import threading
 
 from typing import List
-from termcolor import colored
-from playsound import playsound
+def colored(text, color):
+    return text
+# from playsound import playsound  # Optional, not installed
 
 
 VOICES = [

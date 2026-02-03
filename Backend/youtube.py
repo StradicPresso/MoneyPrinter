@@ -4,7 +4,8 @@ import time
 import random
 import httplib2
 
-from termcolor import colored
+def colored(text, color):
+    return text
 from oauth2client.file import Storage
 from apiclient.discovery import build
 from apiclient.errors import HttpError

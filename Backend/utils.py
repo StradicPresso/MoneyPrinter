@@ -6,7 +6,8 @@ import logging
 import zipfile
 import requests
 
-from termcolor import colored
+def colored(text, color):
+    return text
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -105,7 +106,7 @@ def check_env_vars() -> None:
     """
     try:
         required_vars = ["PEXELS_API_KEY", "TIKTOK_SESSION_ID", "IMAGEMAGICK_BINARY"]
-        missing_vars = [var + os.getenv(var)  for var in required_vars if os.getenv(var) is None or (len(os.getenv(var)) == 0)]  
+        missing_vars = [var for var in required_vars if not os.getenv(var) or len(os.getenv(var)) == 0]  
 
         if missing_vars:
             missing_vars_str = ", ".join(missing_vars)

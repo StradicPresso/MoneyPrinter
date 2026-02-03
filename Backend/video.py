@@ -7,7 +7,8 @@ import assemblyai as aai
 
 from typing import List
 from moviepy.editor import *
-from termcolor import colored
+def colored(text, color):
+    return text
 from dotenv import load_dotenv
 from datetime import timedelta
 from moviepy.video.fx.all import crop

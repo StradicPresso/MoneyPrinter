@@ -1,7 +1,8 @@
 import requests
 
 from typing import List
-from termcolor import colored
+def colored(text, color):
+    return text
 
 def search_for_stock_videos(query: str, api_key: str, it: int, min_dur: int) -> List[str]:
     """

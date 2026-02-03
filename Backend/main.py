@@ -1,6 +1,10 @@
 import os
 from utils import *
 from dotenv import load_dotenv
+import traceback
+
+def colored(text, color):
+    return text
 
 # Load environment variables
 load_dotenv("../.env")
@@ -14,7 +18,6 @@ from search import *
 from uuid import uuid4
 from tiktokvoice import *
 from flask_cors import CORS
-from termcolor import colored
 from youtube import upload_video
 from apiclient.errors import HttpError
 from flask import Flask, request, jsonify
@@ -329,6 +332,7 @@ def generate():
         )
     except Exception as err:
         print(colored(f"[-] Error: {str(err)}", "red"))
+        print(traceback.format_exc())
         return jsonify(
             {
                 "status": "error",

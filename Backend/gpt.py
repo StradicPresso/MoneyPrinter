@@ -6,7 +6,8 @@ import openai
 import google.generativeai as genai
 
 from g4f.client import Client
-from termcolor import colored
+def colored(text, color):
+    return text
 from dotenv import load_dotenv
 from typing import Tuple, List
 
@@ -209,13 +210,12 @@ def get_search_terms(video_subject: str, amount: int, script: str, ai_model: str
 
     except (json.JSONDecodeError, ValueError):
         # Get everything between the first and last square brackets
-        response = response[response.find("[") + 1:response.rfind("]")]
+        response = response[response.find("[") : response.rfind("]") + 1]
 
         print(colored("[*] GPT returned an unformatted response. Attempting to clean...", "yellow"))
 
         # Attempt to extract list-like string and convert to list
-        match = re.search(r'\["(?:[^"\\]|\\.)*"(?:,\s*"[^"\\]*")*\]', response)
-        print(match.group())
+        match = re.search(r'\[\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\]', response)
         if match:
             try:
                 search_terms = json.loads(match.group())
