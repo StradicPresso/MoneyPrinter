@@ -28,6 +28,8 @@ from tiktokvoice import *
 from validators import validate_all_inputs
 from video_cache import get_video_cache, mark_video_used
 from flask_cors import CORS
+from monitoring import health_check_endpoint, prometheus_metrics_endpoint
+from json_schemas import get_circuit_breaker_status
 from youtube import upload_video
 from apiclient.errors import HttpError
 from flask import Flask, request, jsonify
@@ -110,6 +112,7 @@ def generate():
         # Generate a script
         print(colored("🎬 Generating professional structured script (v2.0)...", "blue"))
         structured_script = generate_structured_script(data["videoSubject"], adjusted_paragraph_number, ai_model, voice, data["customPrompt"], video_duration, script_language)
+        logger.info(f"Script generated for subject: {video_subject}")
 
         # Extract plain text script for compatibility
         script = "\n\n".join([section['text'] for section in structured_script.get('sections', [])])
@@ -125,6 +128,9 @@ def generate():
 
         # Remove duplicates and limit to AMOUNT_OF_STOCK_VIDEOS
         search_terms = list(set(all_search_terms))[:AMOUNT_OF_STOCK_VIDEOS]
+
+        # Log the number of search terms generated
+        logger.info(f"Search terms generated: {len(search_terms)} terms")
 
         print(colored(f"📋 Final search terms: {search_terms}", "cyan"))
 
@@ -301,6 +307,7 @@ def generate():
         final_audio = concatenate_audioclips(paths)
         tts_path = f"../temp/{uuid4()}.mp3"
         final_audio.write_audiofile(tts_path)
+        logger.info("TTS generated")
 
         try:
             subtitles_path = generate_subtitles(audio_path=tts_path, sentences=sentences, audio_clips=paths, voice=voice)
@@ -310,7 +317,8 @@ def generate():
 
         # Concatenate videos
         temp_audio = AudioFileClip(tts_path)
-        combined_video_path = combine_videos(video_paths, temp_audio.duration, 5, n_threads or 2)
+        combined_video_path = combine_videos(video_paths, temp_audio.duration, 30, n_threads or 2)
+        logger.info("Videos combined")
 
         # Put everything together
         try:
@@ -318,6 +326,16 @@ def generate():
         except Exception as e:
             print(colored(f"[-] Error generating final video: {e}", "red"))
             final_video_path = None
+
+        # Validate the final video
+        if final_video_path:
+            try:
+                validate_video(f"../temp/{final_video_path}")
+                print(colored("[+] Video validation passed", "green"))
+                logger.info("Video validated")
+            except ValueError as e:
+                print(colored(f"[-] Video validation failed: {e}", "red"))
+                final_video_path = None
 
         # Check if final_video_path is None and return error if it is
         if final_video_path is None:
@@ -382,23 +400,32 @@ def generate():
 
         video_clip = VideoFileClip(f"../temp/{final_video_path}")
         if use_music:
-            # Select a random song
-            song_path = choose_random_song()
+            try:
+                # Select a random song
+                song_path = choose_random_song()
+                
+                # Verify the song file exists and is readable
+                if not os.path.exists(song_path):
+                    print(colored("[-] Selected song file does not exist, skipping music", "yellow"))
+                    video_clip.write_videofile(f"../{final_video_path}", threads=n_threads or 1)
+                else:
+                    # Add song to video at 30% volume using moviepy
+                    original_duration = video_clip.duration
+                    original_audio = video_clip.audio
+                    song_clip = AudioFileClip(song_path).set_fps(44100)
 
-            # Add song to video at 30% volume using moviepy
-            original_duration = video_clip.duration
-            original_audio = video_clip.audio
-            song_clip = AudioFileClip(song_path).set_fps(44100)
+                    # Set the volume of the song to 10% of the original volume
+                    song_clip = song_clip.volumex(0.1).set_fps(44100)
 
-            # Set the volume of the song to 10% of the original volume
-            song_clip = song_clip.volumex(0.1).set_fps(44100)
-
-            # Add the song to the video
-            comp_audio = CompositeAudioClip([original_audio, song_clip])
-            video_clip = video_clip.set_audio(comp_audio)
-            video_clip = video_clip.set_fps(30)
-            video_clip = video_clip.set_duration(original_duration)
-            video_clip.write_videofile(f"../{final_video_path}", threads=n_threads or 1)
+                    # Add the song to the video
+                    comp_audio = CompositeAudioClip([original_audio, song_clip])
+                    video_clip = video_clip.set_audio(comp_audio)
+                    video_clip = video_clip.set_fps(30)
+                    video_clip = video_clip.set_duration(original_duration)
+                    video_clip.write_videofile(f"../{final_video_path}", threads=n_threads or 1)
+            except Exception as e:
+                print(colored(f"[-] Error adding music: {e}, skipping music", "yellow"))
+                video_clip.write_videofile(f"../{final_video_path}", threads=n_threads or 1)
         else:
             video_clip.write_videofile(f"../{final_video_path}", threads=n_threads or 1)
 
@@ -427,6 +454,7 @@ def generate():
     except Exception as err:
         print(colored(f"[-] Error: {str(err)}", "red"))
         print(traceback.format_exc())
+        logger.error(f"Generation failed: {str(err)}")
         return jsonify(
             {
                 "status": "error",
@@ -444,6 +472,24 @@ def cancel():
     GENERATING = False
 
     return jsonify({"status": "success", "message": "Cancelled video generation."})
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    """Health check endpoint for monitoring system status."""
+    return jsonify(health_check_endpoint())
+
+
+@app.route("/metrics", methods=["GET"])
+def metrics():
+    """Prometheus metrics endpoint."""
+    return prometheus_metrics_endpoint(), 200, {'Content-Type': 'text/plain; charset=utf-8'}
+
+
+@app.route("/circuit-breaker", methods=["GET"])
+def circuit_breaker_status():
+    """Circuit breaker status endpoint."""
+    return jsonify(get_circuit_breaker_status())
 
 
 if __name__ == "__main__":

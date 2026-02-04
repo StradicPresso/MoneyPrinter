@@ -1,7 +1,7 @@
 import os
 import json
 import re
-from typing import Dict, Optional, List
+from typing import Dict, Optional, List, Any
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
 
@@ -11,6 +11,9 @@ load_dotenv("../.env")
 # Set environment variables
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
+
+# Import transmission optimizer
+from transmission_optimizer import get_optimizer, sanitize_text, monitor_ai_call
 
 # Import AI libraries conditionally to avoid errors if not available
 try:
@@ -79,7 +82,7 @@ class AIOrchestrator:
     - Error Handling: Graceful fallback between services
     """
 
-    def __init__(self, openai_quota: int = 5):
+    def __init__(self, openai_quota: int = 1000):
         """
         Initialize the AI Orchestrator.
 
@@ -91,6 +94,7 @@ class AIOrchestrator:
         self.cache: Dict[str, str] = {}
         self.session_start = datetime.now()
         self.default_model = "g4f"  # Default to free G4F
+        self.valid_models = {"g4f", "gemini", "openai-gpt4o", "openai", "gpt-4o", "gpt4o"}
 
         # Track model availability
         self.models_available = {
@@ -101,21 +105,54 @@ class AIOrchestrator:
 
         print(colored(f"[Orchestrator] Available models: {', '.join([k for k, v in self.models_available.items() if v])}", "blue"))
         print(colored(f"[Orchestrator] Initialized with OpenAI quota: {openai_quota} calls/session", "blue"))
-        
-    def _get_cache_key(self, prompt: str, model: str) -> str:
-        """Generate a cache key from prompt and model."""
-        return f"{model}:{hash(prompt)}"
     
-    def _check_cache(self, prompt: str, model: str) -> Optional[str]:
+    def _normalize_model_name(self, ai_model: str) -> str:
+        """Normalize user-provided model names and fall back when unknown."""
+        normalized = (ai_model or "").lower()
+        if normalized not in self.valid_models:
+            print(colored(f"[Orchestrator] Unknown model '{ai_model}'. Defaulting to {self.default_model}.", "yellow"))
+            return self.default_model
+        return normalized
+        
+    def _get_cache_key(self, prompt: str, model: str, response_format: Optional[Dict[str, Any]] = None) -> str:
+        """Generate a cache key from prompt and model."""
+        format_key = json.dumps(response_format, sort_keys=True) if response_format else ""
+        return f"{model}:{hash((prompt, format_key))}"
+    
+    def _check_cache(self, prompt: str, model: str, response_format: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """Check if response is in cache."""
-        cache_key = self._get_cache_key(prompt, model)
+        cache_key = self._get_cache_key(prompt, model, response_format)
         return self.cache.get(cache_key)
     
-    def _cache_response(self, prompt: str, model: str, response: str) -> None:
+    def _invalidate_cache(self, prompt: str, model: str, response_format: Optional[Dict[str, Any]] = None) -> None:
+        """Remove response from cache."""
+        sanitized_prompt = sanitize_text(prompt)
+        cache_key = self._get_cache_key(sanitized_prompt, model, response_format)
+        if cache_key in self.cache:
+            del self.cache[cache_key]
+            print(colored(f"[Cache] Invalidated cache for {model}", "yellow"))
+    
+    def _cache_response(self, prompt: str, model: str, response: str, response_format: Optional[Dict[str, Any]] = None) -> None:
         """Store response in cache."""
-        cache_key = self._get_cache_key(prompt, model)
+        cache_key = self._get_cache_key(prompt, model, response_format)
         self.cache[cache_key] = response
         print(colored(f"[Cache] Stored response for {model}", "cyan"))
+
+    def invalidate_cache_entry(self, prompt: str, ai_model: str, response_format: Optional[Dict[str, Any]] = None) -> None:
+        """Public helper to invalidate cached entries with consistent normalization."""
+        normalized_model = self._normalize_model_name(ai_model)
+        self._invalidate_cache(prompt, normalized_model, response_format=response_format)
+
+    def _should_retry_without_response_format(self, error: Exception) -> bool:
+        """Detect OpenAI errors that stem from unsupported response_format usage."""
+        status_code = getattr(error, 'status_code', None)
+        message = str(error).lower()
+        if status_code == 400:
+            # OpenAI typically returns 400 for unsupported structured outputs
+            keywords = ["response_format", "json", "structured", "schema"]
+            if any(keyword in message for keyword in keywords):
+                return True
+        return False
     
     def _generate_with_g4f(self, prompt: str) -> Optional[str]:
         """
@@ -202,7 +239,17 @@ class AIOrchestrator:
             if not model_obj:
                 raise ValueError(f"No compatible Gemini model found. Tried: {models_to_try}")
             
-            response = model_obj.generate_content(prompt)
+            # Configure strict generation parameters
+            generation_config = genai.types.GenerationConfig(
+                temperature=0.1,
+                max_output_tokens=4000,
+                top_p=0.1,
+            )
+            
+            response = model_obj.generate_content(
+                prompt,
+                generation_config=generation_config
+            )
             result = response.text
             print(colored(f"[Gemini {used_model}] Successfully generated response", "green"))
             return result
@@ -210,7 +257,7 @@ class AIOrchestrator:
             print(colored(f"[Gemini] API quota exceeded or unavailable", "yellow"))
             return None
     
-    def _generate_with_openai(self, prompt: str, model_name: str = "gpt-4o") -> Optional[str]:
+    def _generate_with_openai(self, prompt: str, model_name: str = "gpt-4o", response_format: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """
         Generate response using OpenAI GPT-4o.
         
@@ -231,10 +278,17 @@ class AIOrchestrator:
                 ))
                 return self._generate_with_gemini(prompt)
             
-            response = openai.chat.completions.create(
-                model=model_name,
-                messages=[{"role": "user", "content": prompt}],
-            )
+            request_args: Dict[str, Any] = {
+                "model": model_name,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.1,
+                "max_tokens": 4000,
+                "top_p": 0.1,
+            }
+            if response_format:
+                request_args["response_format"] = response_format
+
+            response = openai.chat.completions.create(**request_args)
             
             self.openai_calls_used += 1
             result = response.choices[0].message.content
@@ -245,10 +299,15 @@ class AIOrchestrator:
             ))
             return result
         except Exception as e:
-            print(colored(f"[OpenAI] Quota exceeded or unavailable", "yellow"))
+            if response_format and self._should_retry_without_response_format(e):
+                print(colored("[OpenAI] Structured output rejected, retrying without response_format...", "yellow"))
+                return self._generate_with_openai(prompt, model_name, response_format=None)
+
+            print(colored(f"[OpenAI] Request failed: {e}", "yellow"))
             return self._generate_with_gemini(prompt)
     
-    def generate_response(self, prompt: str, ai_model: str = "g4f") -> Optional[str]:
+    @monitor_ai_call
+    def generate_response(self, prompt: str, ai_model: str = "g4f", response_format: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """
         Generate a response using the specified AI model with intelligent routing.
 
@@ -267,28 +326,27 @@ class AIOrchestrator:
             Optional[str]: The generated response or None on failure
         """
         # Sanitize the prompt first
-        sanitized_prompt = sanitize_prompt(prompt)
+        sanitized_prompt = sanitize_text(prompt)
         if sanitized_prompt != prompt:
             print(colored("[Security] Prompt sanitized for external API call", "cyan"))
 
         # Normalize model name
-        ai_model = ai_model.lower()
-        if ai_model not in ["g4f", "gemini", "openai-gpt4o", "openai", "gpt-4o", "gpt4o"]:
-            ai_model = self.default_model
-            print(colored(f"[Orchestrator] Unknown model '{ai_model}'. Defaulting to {self.default_model}.", "yellow"))
+        normalized_model = self._normalize_model_name(ai_model)
 
         # Check cache first
-        cached_response = self._check_cache(sanitized_prompt, ai_model)
+        cached_response = self._check_cache(sanitized_prompt, normalized_model, response_format)
         if cached_response:
-            print(colored(f"[Cache Hit] Returning cached response for {ai_model}", "cyan"))
+            print(colored(f"[Cache Hit] Returning cached response for {normalized_model}", "cyan"))
             return cached_response
 
+        response: Optional[str] = None
+
         # Route based on selected model
-        if ai_model in ["openai-gpt4o", "openai", "gpt-4o", "gpt4o"]:
+        if normalized_model in ["openai-gpt4o", "openai", "gpt-4o", "gpt4o"]:
             # User explicitly chose OpenAI - use it directly with their API key
             print(colored("[Orchestrator] Using OpenAI directly (user choice)...", "blue"))
             if self.models_available['openai']:
-                response = self._generate_with_openai(sanitized_prompt, "gpt-4o")
+                response = self._generate_with_openai(sanitized_prompt, "gpt-4o", response_format=response_format)
                 if response:
                     print(colored("[Orchestrator] OpenAI succeeded!", "green"))
                 else:
@@ -316,7 +374,7 @@ class AIOrchestrator:
 
             # If all free options failed, try OpenAI (with quota check)
             if not response and self.models_available['openai']:
-                response = self._generate_with_openai(sanitized_prompt, "gpt-4o")
+                response = self._generate_with_openai(sanitized_prompt, "gpt-4o", response_format=response_format)
                 if response:
                     print(colored("[Orchestrator] OpenAI succeeded!", "green"))
                 else:
@@ -324,10 +382,8 @@ class AIOrchestrator:
 
         # Cache successful response
         if response:
-            self._cache_response(sanitized_prompt, ai_model, response)
+            self._cache_response(sanitized_prompt, normalized_model, response, response_format)
 
-        return response
-        
         return response
     
     def get_quota_status(self) -> Dict:

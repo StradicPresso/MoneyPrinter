@@ -1,0 +1,284 @@
+
+  import google.generativeai as genai
+[Orchestrator] Available models: g4f, gemini, openai
+[Orchestrator] Initialized with OpenAI quota: 50 calls/session
+[Orchestrator] Initialized with OpenAI quota: 50 calls/session
+WARNING:werkzeug: * Debugger is active!
+INFO:werkzeug: * Debugger PIN: 143-980-609
+INFO:werkzeug:127.0.0.1 - - [04/Feb/2026 07:35:04] "OPTIONS /api/generate HTTP/1.1" 200 -
+INFO:utils:Cleaned ../temp/ directory
+INFO:utils:Cleaned ../subtitles/ directory
+🎬 Generating professional structured script (v2.0)...
+🎭 Script language: French (voice: fr_002, setting: fr)
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (1/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+⚠️ Attempt 1/3 (primary): Early JSON validation failed: Response does not appear to contain JSON
+[Cache] Invalidated cache for openai-gpt4o
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (2/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+⚠️ Attempt 2/3 (primary): Early JSON validation failed: Response does not appear to contain JSON
+[Cache] Invalidated cache for openai-gpt4o
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (3/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+⚠️ Attempt 3/3 (primary): Early JSON validation failed: Response does not appear to contain JSON
+[Cache] Invalidated cache for openai-gpt4o
+⚠️ Exhausted attempts for primary prompt
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (4/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+✓ Early JSON validation passed
+INFO:json_schemas:✅ JSON validation successful for script in 0.0075s
+✓ Generated structured script with 5 sections
+INFO:search:Script generated for subject: Les secrets des châteaux médiévaux français hantés et dangereux! 
+🎯 Generating section-specific search terms...
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (5/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for search_terms in 0.0010s
+✓ Section section_1: ['château médiéval brume', 'vue aérienne château', 'murs anciens hantés', 'château français dangereux', 'exploration châteaux hantés']
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (6/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for search_terms in 0.0021s
+✓ Section section_2: ['Château de Brissac', 'effets de lumière spectrale', 'ombres mystérieuses', 'bruits étranges', 'apparitions fantomatiques']
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (7/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for search_terms in 0.0017s
+✓ Section section_3: ['couloirs sombres château', 'silhouette blanche errante', 'légende Dame Blanche', 'atmosphère mystérieuse château', 'fantôme château Puymartin']
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (8/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for search_terms in 0.0000s
+✓ Section section_4: ['Ruines Château Commarque', 'Château forêt mystère', 'Végétation enveloppante ruines', 'Batailles sanglantes Commarque', 'Château Commarque ancien']
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (9/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for search_terms in 0.0010s
+✓ Section section_5: ['châteaux effrayants', 'secrets cachés', 'scènes intrigantes', 'visite nocturne', 'atmosphère mystérieuse']
+INFO:search:Search terms generated: 5 terms
+📋 Final search terms: ['couloirs sombres château', 'château médiéval brume', 'apparitions fantomatiques', 'Château de Brissac', 'château français dangereux']
+INFO:search:[Pexels] Found 8000 results for 'couloirs sombres château'
+INFO:video_quality_filter:[Video 1] Score: 75.0 | Duration: 15s | Resolution: 2160x3840
+INFO:video_quality_filter:[Video 2] Score: 75.0 | Duration: 16s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 75.0 | Duration: 24s | Resolution: 2160x3840
+INFO:video_quality_filter:Selected 3/3 videos for 'couloirs sombres château'
+INFO:video_cache:[Cache] Initialized new cache
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pexels] Returning 3 new videos for 'couloirs sombres château'
+INFO:search:[Pixabay] Found 500 results for 'couloirs sombres château'
+INFO:video_quality_filter:[Video 1] Score: 100.0 | Duration: 38s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 100.0 | Duration: 35s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 100.0 | Duration: 26s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'couloirs sombres château'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pixabay] Returning 3 new videos for 'couloirs sombres château'
+INFO:search:[Coverr] Found 0 results for 'couloirs sombres château'
+INFO:search:[Coverr] Returning 0 videos for 'couloirs sombres château'
+INFO:search:[Freepik] Found 0 results for 'couloirs sombres château'
+INFO:search:[Freepik] Returning 0 videos for 'couloirs sombres château'
+INFO:search:[Pexels] Found 8000 results for 'château médiéval brume'
+INFO:video_quality_filter:[Video 1] Score: 75.0 | Duration: 16s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 75.0 | Duration: 24s | Resolution: 2160x3840
+INFO:video_quality_filter:[Video 3] Score: 75.0 | Duration: 22s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'château médiéval brume'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pexels] Returning 3 new videos for 'château médiéval brume'
+INFO:search:[Pixabay] Found 322 results for 'château médiéval brume'
+INFO:video_quality_filter:[Video 1] Score: 100.0 | Duration: 38s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 100.0 | Duration: 35s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 100.0 | Duration: 15s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'château médiéval brume'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pixabay] Returning 3 new videos for 'château médiéval brume'
+INFO:search:[Coverr] Found 0 results for 'château médiéval brume'
+INFO:search:[Coverr] Returning 0 videos for 'château médiéval brume'
+INFO:search:[Freepik] Found 0 results for 'château médiéval brume'
+INFO:search:[Freepik] Returning 0 videos for 'château médiéval brume'
+INFO:search:[Pexels] Found 4935 results for 'apparitions fantomatiques'
+INFO:video_quality_filter:[Video 1] Score: 75.0 | Duration: 15s | Resolution: 2160x4096
+INFO:video_quality_filter:[Video 2] Score: 75.0 | Duration: 20s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 75.0 | Duration: 32s | Resolution: 4096x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'apparitions fantomatiques'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pexels] Returning 3 new videos for 'apparitions fantomatiques'
+INFO:search:[Pixabay] Found 11 results for 'apparitions fantomatiques'
+INFO:video_quality_filter:[Video 1] Score: 94.8 | Duration: 42s | Resolution: 1920x1080
+INFO:video_quality_filter:Selected 1/3 videos for 'apparitions fantomatiques'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pixabay] Returning 1 new videos for 'apparitions fantomatiques'
+INFO:search:[Coverr] Found 0 results for 'apparitions fantomatiques'
+INFO:search:[Coverr] Returning 0 videos for 'apparitions fantomatiques'
+INFO:search:[Freepik] Found 0 results for 'apparitions fantomatiques'
+INFO:search:[Freepik] Returning 0 videos for 'apparitions fantomatiques'
+INFO:search:[Pexels] Found 8000 results for 'Château de Brissac'
+INFO:video_quality_filter:[Video 1] Score: 75.0 | Duration: 32s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 75.0 | Duration: 22s | Resolution: 2160x3840
+INFO:video_quality_filter:[Video 3] Score: 75.0 | Duration: 16s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'Château de Brissac'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pexels] Returning 3 new videos for 'Château de Brissac'
+INFO:search:[Pixabay] Found 182 results for 'Château de Brissac'
+INFO:video_quality_filter:[Video 1] Score: 100.0 | Duration: 23s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 100.0 | Duration: 60s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 100.0 | Duration: 22s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'Château de Brissac'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pixabay] Returning 3 new videos for 'Château de Brissac'
+INFO:search:[Coverr] Found 0 results for 'Château de Brissac'
+INFO:search:[Coverr] Returning 0 videos for 'Château de Brissac'
+INFO:search:[Freepik] Found 0 results for 'Château de Brissac'
+INFO:search:[Freepik] Returning 0 videos for 'Château de Brissac'
+INFO:search:[Pexels] Found 8000 results for 'château français dangereux'
+INFO:video_quality_filter:[Video 1] Score: 75.0 | Duration: 16s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 75.0 | Duration: 22s | Resolution: 2160x3840
+INFO:video_quality_filter:[Video 3] Score: 75.0 | Duration: 24s | Resolution: 2160x3840
+INFO:video_quality_filter:Selected 3/3 videos for 'château français dangereux'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pexels] Returning 3 new videos for 'château français dangereux'
+INFO:search:[Pixabay] Found 18 results for 'château français dangereux'
+INFO:video_quality_filter:[Video 1] Score: 100.0 | Duration: 38s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 2] Score: 100.0 | Duration: 35s | Resolution: 3840x2160
+INFO:video_quality_filter:[Video 3] Score: 100.0 | Duration: 23s | Resolution: 3840x2160
+INFO:video_quality_filter:Selected 3/3 videos for 'château français dangereux'
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Cache] ✓ Video approved (new)
+INFO:search:[Pixabay] Returning 3 new videos for 'château français dangereux'
+INFO:search:[Coverr] Found 0 results for 'château français dangereux'
+INFO:search:[Coverr] Returning 0 videos for 'château français dangereux'
+INFO:search:[Freepik] Found 0 results for 'château français dangereux'
+INFO:search:[Freepik] Returning 0 videos for 'château français dangereux'
+🎬 Performing AI-powered video-section matching...
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (10/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+✓ Section section_1: Selected video #1
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (11/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+✓ Section section_2: Selected video #1
+⚠️ No videos available for section section_4
+⚠️ No videos available for section section_5
+✓ Section section_1: https://videos.pexels.com/video-files/15544103/155...
+✓ Section section_2: https://videos.pexels.com/video-files/6609504/6609...
+✓ Section section_3: https://videos.pexels.com/video-files/10559968/105...
+⚠️ Section section_4: Using fallback video
+⚠️ Section section_5: Using fallback video
+🎯 Final video lineup: 5 videos matched to 5 sections
+[+] Downloading 5 videos...
+[+] Videos downloaded!
+[+] Script generated!
+
+[+] TikTok TTS Service available!
+[+] Audio file saved successfully as '../temp/9589abd4-8f84-4664-8cee-a7d29f43eeb1.mp3'
+[+] TikTok TTS Service available!
+[+] Audio file saved successfully as '../temp/4c739adb-c16d-456f-9be1-f2239a9d5b8d.mp3'
+[+] TikTok TTS Service available!
+[+] Audio file saved successfully as '../temp/6b688c40-2f3f-4cfa-b612-e9d63c076eda.mp3'
+MoviePy - Writing audio in ../temp/1ada72da-7b66-4e7e-85b7-9d38923649ea.mp3
+MoviePy - Done.
+INFO:search:TTS generated
+[+] Creating subtitles using AssemblyAI
+INFO:httpx:HTTP Request: POST https://api.assemblyai.com/v2/upload "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: POST https://api.assemblyai.com/v2/transcript "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://api.assemblyai.com/v2/transcript/3de0fb18-6335-4aaf-9a7c-5aa2f8231704 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://api.assemblyai.com/v2/transcript/3de0fb18-6335-4aaf-9a7c-5aa2f8231704 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://api.assemblyai.com/v2/transcript/3de0fb18-6335-4aaf-9a7c-5aa2f8231704 "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://api.assemblyai.com/v2/transcript/3de0fb18-6335-4aaf-9a7c-5aa2f8231704/srt "HTTP/1.1 200 OK"
+[+] Subtitles generated.
+[+] Combining videos...
+[+] Each clip will be maximum 8.036 seconds long.
+Moviepy - Building video ../temp/593a66d5-0d9c-41aa-ba9b-24f07eb4bcab.mp4.
+Moviepy - Writing video ../temp/593a66d5-0d9c-41aa-ba9b-24f07eb4bcab.mp4
+
+Moviepy - Done !
+Moviepy - video ready ../temp/593a66d5-0d9c-41aa-ba9b-24f07eb4bcab.mp4
+INFO:search:Videos combined
+Moviepy - Building video ../temp/output.mp4.
+MoviePy - Writing audio in outputTEMP_MPY_wvf_snd.mp3
+MoviePy - Done.                                                                                            
+Moviepy - Writing video ../temp/output.mp4
+
+Moviepy - Done !                                                                                           
+Moviepy - video ready ../temp/output.mp4
+[+] Video validation passed
+INFO:search:Video validated
+[Security] Prompt sanitized for external API call
+[Orchestrator] Using OpenAI directly (user choice)...
+INFO:httpx:HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[OpenAI gpt-4o] Successfully generated response (12/50 calls used)
+[Orchestrator] OpenAI succeeded!
+[Cache] Stored response for openai-gpt4o
+INFO:json_schemas:✅ JSON validation successful for metadata in 0.0020s
+[-] Metadata for YouTube upload:
+   Title:
+   Les Secrets des Châteaux Médiévaux Hantés en France!
+   Description:
+   Découvrez les mystères des châteaux médiévaux français les plus hantés et dangereux! Plongez dans l'histoire et les légendes effrayantes. #ChâteauxHantés #MoyenÂge #FranceMystérieuse
+   Keywords:
+  châteaux, hantés, France, mystères, légendes, Moyen Âge, histoire
+ERROR:utils:Error occurred while choosing random song: No audio files found in Songs directory
+[-] Error adding music: stat: path should be string, bytes, os.PathLike or integer, not NoneType, skipping music
+Moviepy - Building video ../output.mp4.
+MoviePy - Writing audio in outputTEMP_MPY_wvf_snd.mp3
+MoviePy - Done.                                                                                            
+Moviepy - Writing video ../output.mp4
+
+t: 100%|████████████████████████████████████████████████████| 1233/1233 [01:23<00:00, 10.73it/s, now=None]WARNING:py.warnings:D:\VidSnapAI\MoneyPrinter\venv\Lib\site-packages\moviepy\video\io\ffmpeg_reader.py:123: UserWarning: Warning: in file ../temp/output.mp4, 6220800 bytes wanted but 0 bytes read,at frame 1232/1233, at time 41.07/41.07 sec. Using the last valid frame instead.
+  warnings.warn("Warning: in file %s, "%(self.filename)+
+
+Moviepy - Done !
+Moviepy - video ready ../output.mp4
+[+] Video generated: output.mp4!
+Erreur : le processus "ffmpeg.exe" est introuvable.
+INFO:werkzeug:127.0.0.1 - - [04/Feb/2026 07:44:01] "POST /api/generate HTTP/1.1" 200 -

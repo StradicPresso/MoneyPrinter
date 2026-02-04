@@ -1,51 +1,112 @@
 import re
 import os
 import json
-from typing import Tuple, List
+from typing import Tuple, List, Optional
 from dotenv import load_dotenv
 
 # Import the AI Orchestrator for unified API management
 from ai_orchestrator import get_orchestrator, colored
 
+# Import JSON schemas for validation
+from json_schemas import validate_json_response, get_schema_as_json, get_circuit_breaker_status, get_fallback_prompt
+
 # Load environment variables
 load_dotenv("../.env")
 
-# Initialize the AI Orchestrator with reduced OpenAI quota to preserve API limits
-orchestrator = get_orchestrator(openai_quota=3)  # Reduced from 10 to 3 to save API calls
+# Initialize the AI Orchestrator with unlimited OpenAI quota
+orchestrator = get_orchestrator(openai_quota=50)  # Higher quota for reliability
+
+# Mapping between frontend model names and orchestrator identifiers
+MODEL_MAPPING = {
+    "g4f": "g4f",
+    "gemini": "gemini",
+    "gemini-pro": "gemini",
+    "gemini pro": "gemini",
+    "gemmini": "gemini",
+    "openai-gpt4o": "openai-gpt4o",
+    "openai": "openai-gpt4o",
+    "gpt-4o": "openai-gpt4o",
+    "gpt4o": "openai-gpt4o",
+    "gpt4": "openai-gpt4o",
+}
+
+JSON_ENFORCED_MODELS = set()
+
+EMERGENCY_LANGUAGE_ASSETS = {
+    "French": {
+        "body_templates": [
+            "Accroche {index} : {detail} autour de {subject} crée immédiatement la curiosité.",
+            "Ensuite, on met en lumière {detail} pour montrer pourquoi {subject} compte aujourd'hui.",
+            "On conclut en rappelant que {detail} transforme la façon d'aborder {subject}."
+        ],
+        "details": [
+            "l'origine surprenante",
+            "un geste concret à appliquer",
+            "la conséquence la plus visuelle"
+        ],
+        "visual_theme": "Plans immersifs sur {subject}, alternant gros plans, texte et mouvements rapides",
+        "keyword_suffix": "tendance",
+        "core_keyword": "conseil express",
+        "mood": "energetic"
+    },
+    "English": {
+        "body_templates": [
+            "Hook {index}: highlight {detail} about {subject} to grab instant attention.",
+            "Then reinforce the idea with {detail} so viewers can picture {subject} clearly.",
+            "Close with {detail} to leave a memorable takeaway about {subject}."
+        ],
+        "details": [
+            "the unexpected origin",
+            "a quick action viewers can take",
+            "the most visual outcome"
+        ],
+        "visual_theme": "Dynamic shots of {subject} mixed with bold typography and kinetic zooms",
+        "keyword_suffix": "viral",
+        "core_keyword": "short insight",
+        "mood": "professional"
+    }
+}
 
 
-def generate_response(prompt: str, ai_model: str) -> str:
+def normalize_model_name(ai_model: str) -> str:
+    """Normalize model aliases to orchestrator identifiers."""
+    if not ai_model:
+        return "g4f"
+    return MODEL_MAPPING.get(ai_model.lower(), "g4f")
+
+
+def should_force_json(schema_name: Optional[str], normalized_model: str) -> bool:
+    """Determine if we can instruct the provider to respond with JSON."""
+    return bool(schema_name) and normalized_model in JSON_ENFORCED_MODELS
+
+
+def invalidate_cached_response(prompt: str, ai_model: str, schema_name: Optional[str] = None) -> None:
+    """Invalidate cached AI responses when downstream validation fails."""
+    normalized_model = normalize_model_name(ai_model)
+    response_format = {"type": "json_object"} if should_force_json(schema_name, normalized_model) else None
+    orchestrator.invalidate_cache_entry(prompt, normalized_model, response_format=response_format)
+
+
+def generate_response(prompt: str, ai_model: str, schema_name: str = None) -> str:
     """
-    Generate a response using the AI Orchestrator.
+    Generate a response using the AI Orchestrator with optional JSON validation.
 
     Args:
         prompt (str): The prompt to generate a response for.
         ai_model (str): The AI model to use for generation.
+        schema_name (str, optional): Schema name for JSON validation.
 
     Returns:
         str: The response from the AI model.
-
     """
-    # Map frontend model names to orchestrator model names
-    # Prioritize free models: G4F -> Gemini -> OpenAI
-    model_mapping = {
-        "g4f": "g4f",                    # Free G4F (multiple providers)
-        "gemini": "gemini",              # Free Gemini (limited quota)
-        "gemini-pro": "gemini",
-        "gemini pro": "gemini",
-        "gemmini": "gemini",             # Fix typo in original code
-        "openai-gpt4o": "openai-gpt4o",  # Paid OpenAI (quota limited)
-        "openai": "openai-gpt4o",
-        "gpt-4o": "openai-gpt4o",
-        "gpt4o": "openai-gpt4o",
-        "gpt4": "openai-gpt4o",
-    }
-
     # Normalize the model name - default to G4F (free)
-    normalized_model = model_mapping.get(ai_model.lower(), "g4f")
+    normalized_model = normalize_model_name(ai_model)
+
+    # Determine if we can enforce JSON output (OpenAI only)
+    response_format = {"type": "json_object"} if should_force_json(schema_name, normalized_model) else None
 
     # Use orchestrator to generate response
-    response = orchestrator.generate_response(prompt, normalized_model)
+    response = orchestrator.generate_response(prompt, normalized_model, response_format=response_format)
 
     if not response:
         print(colored(f"⚠️ Failed to generate response using {normalized_model}, using fallback response", "yellow"))
@@ -158,6 +219,9 @@ def get_search_terms(video_subject: str, amount: int, script: str, ai_model: str
         List[str]: The search terms for the video subject.
     """
 
+    # Sanitize the script for the prompt
+    sanitized_script = sanitize_script_for_prompt(script, max_length=150)
+
     # Build prompt
     prompt = f"""
     Generate {amount} search terms for stock videos,
@@ -169,26 +233,26 @@ def get_search_terms(video_subject: str, amount: int, script: str, ai_model: str
 
     Each search term should consist of 1-3 words,
     always add the main subject of the video.
-    
+
     YOU MUST ONLY RETURN THE JSON-ARRAY OF STRINGS.
-    YOU MUST NOT RETURN ANYTHING ELSE. 
+    YOU MUST NOT RETURN ANYTHING ELSE.
     YOU MUST NOT RETURN THE SCRIPT.
-    
+
     The search terms must be related to the subject of the video.
     Here is an example of a JSON-Array of strings:
     ["search term 1", "search term 2", "search term 3"]
 
-    For context, here is the full text:
-    {script}
+    For context, here is the script summary:
+    {sanitized_script}
     """
 
+    # Initialize search_terms to avoid UnboundLocalError
+    search_terms = []
+
     # Generate search terms
-    response = generate_response(prompt, ai_model)
+    response = generate_response(prompt, ai_model, schema_name='search_terms')
     print(response)
 
-    # Parse response into a list of search terms
-    search_terms = []
-    
     try:
         search_terms = json.loads(response)
         if not isinstance(search_terms, list) or not all(isinstance(term, str) for term in search_terms):
@@ -289,12 +353,12 @@ def get_search_terms(video_subject: str, amount: int, script: str, ai_model: str
     {sanitized_script}
     """
 
-    # Generate search terms
-    response = generate_response(prompt, ai_model)
-    print(colored(f"Search terms response: {response}", "cyan"))
-
-    # Parse response into a list of search terms
+    # Initialize search_terms to avoid UnboundLocalError
     search_terms = []
+
+    # Generate search terms
+    response = generate_response(prompt, ai_model, schema_name='search_terms')
+    print(response)
 
     try:
         search_terms = json.loads(response)
@@ -397,6 +461,39 @@ def get_language_from_voice(voice: str) -> str:
     return voice_to_language.get(voice, voice_to_language.get(base_voice, "English"))
 
 
+def build_emergency_structured_script(video_subject: str, paragraph_number: int, video_duration: int, script_lang: str) -> dict:
+    """Create a deterministic structured script when AI generation fails."""
+    assets = EMERGENCY_LANGUAGE_ASSETS.get(script_lang, EMERGENCY_LANGUAGE_ASSETS["English"])
+    subject_clean = video_subject.strip() or "cette histoire"
+    sections = []
+    paragraph_number = max(1, min(paragraph_number, 8))
+    base_duration = max(5, video_duration // paragraph_number) if video_duration else 10
+    remainder = max(0, video_duration - base_duration * paragraph_number)
+
+    for idx in range(paragraph_number):
+        detail = assets["details"][idx % len(assets["details"])]
+        template = assets["body_templates"][idx % len(assets["body_templates"])]
+        text = template.format(subject=subject_clean, detail=detail, index=idx + 1)
+        duration = base_duration + (1 if idx < remainder else 0)
+        keywords = [
+            subject_clean.lower(),
+            f"{subject_clean.lower()} {assets['keyword_suffix']}",
+            assets["core_keyword"]
+        ]
+
+        sections.append({
+            "id": f"section_{idx + 1}",
+            "text": text,
+            "visual_theme": assets["visual_theme"].format(subject=subject_clean),
+            "search_keywords": keywords,
+            "duration_estimate": f"{duration}s",
+            "key_elements": [subject_clean, detail, "impact"],
+            "mood": assets["mood"]
+        })
+
+    return {"sections": sections}
+
+
 def generate_structured_script(video_subject: str, paragraph_number: int, ai_model: str, voice: str, customPrompt: str, video_duration: int = 60, script_language: str = 'auto') -> dict:
     """
     Generate a structured script with sections and specific video requirements for each section.
@@ -433,64 +530,121 @@ def generate_structured_script(video_subject: str, paragraph_number: int, ai_mod
     print(colored(f"🎭 Script language: {script_lang} (voice: {voice}, setting: {script_language})", "cyan"))
 
     if customPrompt:
-        prompt = customPrompt
+        base_prompt = customPrompt
     else:
-        prompt = """
-        Generate a professional, structured script for a YouTube Short video.
+        schema_json = get_schema_as_json('script')
+        base_prompt = f"""
+        Generate a professional storyboard script for a YouTube Short video, structured like a cinematic storyboard with clear visual scenes.
 
-        IMPORTANT: Return ONLY a valid JSON object with this exact structure:
-        {
-            "sections": [
-                {
-                    "id": "section_1",
-                    "text": "The actual script text for this section",
-                    "duration_estimate": "5-8 seconds",
-                    "visual_theme": "Brief description of what should be shown visually",
-                    "key_elements": ["element1", "element2"],
-                    "mood": "energetic/calm/professional/etc",
-                    "search_keywords": ["keyword1", "keyword2", "keyword3"]
-                }
-            ]
-        }
+        CRITICAL: Respond ONLY with a valid JSON object that conforms exactly to this schema:
+        {schema_json}
 
-        Requirements:
-        - Divide the content into logical sections (typically 3-5 sections for a YouTube Short)
-        - Each section should have a clear visual theme that can be matched with stock videos
+        Requirements for professional storyboard creation:
+        - Divide the content into logical storyboard panels/scenes (typically 3-5 scenes for a YouTube Short)
+        - Each scene should have a clear visual theme that can be matched with stock videos
         - Include specific search keywords that would find relevant stock footage
-        - IMPORTANT: All search_keywords MUST be in {language} (not English) to find appropriate videos
+        - IMPORTANT: All search_keywords MUST be in {script_lang} (not English) to find appropriate videos
         - For French content, use French keywords like "cuisine française", "chef cuisinier", etc.
         - For German content, use German keywords, etc.
-        - Estimate realistic duration for voiceover (aim for sections totaling exactly {video_duration} seconds)
-        - IMPORTANT: The sum of all section durations should equal {video_duration} seconds
-        - For longer videos ({video_duration} > 60), create more detailed content with longer sections
-        - For shorter videos ({video_duration} < 45), keep sections concise but complete
-        - Focus on visual storytelling - what should the viewer SEE while hearing this text
-        - Make sections flow naturally from one to another
-        - Generate content in {language} only, including all keywords and descriptions
+        - Estimate realistic duration for voiceover (aim for scenes totaling exactly {video_duration} seconds)
+        - IMPORTANT: The sum of all scene durations should equal {video_duration} seconds
+        - For longer videos ({video_duration} > 60), create more detailed scenes with longer durations
+        - For shorter videos ({video_duration} < 45), keep scenes concise but complete
+        - Focus on visual storytelling - describe what the viewer SEES in each scene while hearing the narration
+        - Make scenes flow naturally like a professional storyboard: introduction → development → climax → conclusion
+        - Include visual transitions between scenes for cinematic flow
+        - Generate content in {script_lang} only, including all keywords and descriptions
 
         Subject: {video_subject}
-        Number of sections: {paragraph_number}
-        Language: {language}
+        Number of scenes: {paragraph_number}
+        Language: {script_lang}
         Target duration: {video_duration} seconds
 
-        Return ONLY the JSON object, no additional text, no markdown, no explanations.
-        """.replace("{video_subject}", video_subject).replace("{paragraph_number}", str(paragraph_number)).replace("{language}", script_lang).replace("{video_duration}", str(video_duration))
+        CRITICAL: Return ONLY the JSON object, no additional text, no markdown, no explanations, no code blocks. Just the raw JSON that validates against the schema above.
+        """
 
-    # Generate structured script
-    response = generate_response(prompt, ai_model)
+    fallback_prompt = get_fallback_prompt('script', base_prompt, script_lang)
+    fallback_prompt += f"\nSubject: {video_subject}\nLanguage: {script_lang}\nTarget duration: {video_duration} seconds\n"
 
-    # Clean the response - remove markdown code blocks
-    response = response.strip()
-    if response.startswith('```json'):
-        response = response[7:]
-    if response.startswith('```'):
-        response = response[3:]
-    if response.endswith('```'):
-        response = response[:-3]
-    response = response.strip()
+    prompt_variants = [
+        ("primary", base_prompt),
+        ("fallback", fallback_prompt)
+    ]
+
+    # Generate structured script with intelligent retry logic
+    max_retries = 3
+    successful_response = None
+    successful_prompt_text = None
+
+    circuit_status = get_circuit_breaker_status()
+
+    if circuit_status['is_open']:
+        print(colored(f"🚫 Circuit breaker is OPEN (failure rate: {circuit_status['failure_rate']:.1%})", "red"))
+        print(colored("Using emergency fallback script", "yellow"))
+        return build_emergency_structured_script(video_subject, paragraph_number, video_duration, script_lang)
+
+    for prompt_label, current_prompt in prompt_variants:
+        for attempt in range(1, max_retries + 1):
+            try:
+                response = generate_response(current_prompt, ai_model, schema_name='script')
+
+                cleaned_response = (response or "").strip()
+                if cleaned_response.startswith('```json'):
+                    cleaned_response = cleaned_response[7:]
+                elif cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[3:]
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:-3]
+                cleaned_response = cleaned_response.strip()
+
+                json_match = re.search(r'\{.*\}', cleaned_response, re.DOTALL)
+                if json_match:
+                    cleaned_response = json_match.group(0)
+
+                if not cleaned_response or not cleaned_response.startswith('{'):
+                    raise ValueError("Response does not appear to contain JSON")
+
+                json.loads(cleaned_response)
+                print(colored("✓ Early JSON validation passed", "green"))
+
+                if not response or response == "Unable to generate response at this time. Please try again.":
+                    print(colored(f"⚠️ Attempt {attempt}/{max_retries} ({prompt_label}): Empty response", "yellow"))
+                    continue
+
+                is_valid, error_msg = validate_json_response(cleaned_response, 'script')
+                if is_valid:
+                    successful_response = cleaned_response
+                    successful_prompt_text = current_prompt
+                    break
+                else:
+                    print(colored(f"⚠️ Attempt {attempt}/{max_retries} ({prompt_label}): Schema validation failed: {error_msg}", "yellow"))
+            except (json.JSONDecodeError, ValueError) as early_error:
+                print(colored(f"⚠️ Attempt {attempt}/{max_retries} ({prompt_label}): Early JSON validation failed: {early_error}", "yellow"))
+                invalidate_cached_response(current_prompt, ai_model, schema_name='script')
+                continue
+
+        if attempt == max_retries and not successful_response:
+            print(colored(f"⚠️ Exhausted attempts for {prompt_label} prompt", "yellow"))
+
+        if successful_response:
+            break
+
+        if attempt == max_retries:
+            invalidate_cached_response(current_prompt, ai_model, schema_name='script')
+
+        # Loop continues to next prompt variant
+
+    if not successful_response:
+        normalized_model = normalize_model_name(ai_model)
+        if normalized_model != 'openai-gpt4o':
+            print(colored("Retrying with OpenAI as final attempt...", "yellow"))
+            return generate_structured_script(video_subject, paragraph_number, 'openai-gpt4o', voice, customPrompt, video_duration, script_language)
+
+        print(colored("All AI attempts failed, returning emergency structured script", "red"))
+        return build_emergency_structured_script(video_subject, paragraph_number, video_duration, script_lang)
 
     try:
-        structured_script = json.loads(response)
+        structured_script = json.loads(successful_response)
         print(colored(f"✓ Generated structured script with {len(structured_script.get('sections', []))} sections", "green"))
 
         # Validate structure
@@ -512,33 +666,14 @@ def generate_structured_script(video_subject: str, paragraph_number: int, ai_mod
 
     except (json.JSONDecodeError, KeyError, ValueError) as e:
         print(colored(f"⚠️ Failed to parse structured script: {e}", "red"))
-        print(colored("Using hardcoded fallback script generation...", "yellow"))
-
-        # Create a hardcoded fallback script based on the subject
-        fallback_sections = []
-        subject_words = video_subject.lower().split()
-        main_keyword = subject_words[0] if subject_words else "topic"
-
-        for i in range(min(paragraph_number, 3)):  # Max 3 sections for short videos
-            section_text = ""
-            if i == 0:
-                section_text = f"Welcome to this fascinating video about {video_subject}. Discover amazing insights and valuable information."
-            elif i == 1:
-                section_text = f"Learn more about the key aspects of {video_subject} and why it matters in today's world."
-            else:
-                section_text = f"Explore practical applications and see how {video_subject} can benefit you in real life."
-
-            fallback_sections.append({
-                "id": f"section_{i+1}",
-                "text": section_text,
-                "duration_estimate": "8-12 seconds",
-                "visual_theme": f"Visual content related to {video_subject}",
-                "key_elements": [video_subject.lower()],
-                "mood": "professional",
-                "search_keywords": [video_subject.lower(), f"{main_keyword} video", f"{main_keyword} content"]
-            })
-
-        return {"sections": fallback_sections}
+        # Invalidate cache for this prompt since the cached response is invalid
+        invalidate_cached_response(successful_prompt_text or base_prompt, ai_model, schema_name='script')
+        normalized_model = normalize_model_name(ai_model)
+        if normalized_model != 'openai-gpt4o':
+            print(colored("Retrying with OpenAI...", "yellow"))
+            return generate_structured_script(video_subject, paragraph_number, 'openai-gpt4o', voice, customPrompt, video_duration, script_language)
+        print(colored("OpenAI also failed, returning emergency script", "red"))
+        return build_emergency_structured_script(video_subject, paragraph_number, video_duration, script_lang)
 
 
 def get_section_specific_search_terms(structured_script: dict, ai_model: str) -> dict:
@@ -564,6 +699,7 @@ def get_section_specific_search_terms(structured_script: dict, ai_model: str) ->
         mood = section.get('mood', 'professional')
 
         # Build highly specific prompt for this section
+        schema_json = get_schema_as_json('search_terms')
         prompt = f"""
         Generate 3-5 highly specific search terms for stock video footage that would perfectly match this script section.
 
@@ -580,44 +716,69 @@ def get_section_specific_search_terms(structured_script: dict, ai_model: str) ->
         - Consider the emotional tone and atmosphere
         - Prefer concrete, visual keywords over abstract concepts
         - Think about what a videographer would search for
+        - ALL search terms MUST be in the SAME LANGUAGE as the script section (e.g., if script is in French, use French terms like "château médiéval", "pierres anciennes", "forêt mystérieuse")
 
-        Return ONLY a JSON array of strings: ["term1", "term2", "term3"]
+        Examples for medieval castle theme:
+        - "château médiéval brume" (castle in fog)
+        - "murs anciens hantés" (haunted old walls)
+        - "exploration château sombre" (dark castle exploration)
+        - "fantôme château français" (ghost in French castle)
 
-        Examples of good search terms:
-        - "person running forest" (action + location)
-        - "sunset ocean waves" (natural elements)
-        - "business people meeting" (specific activity)
-        - "technology circuit board" (technical elements)
+        CRITICAL: Respond ONLY with a valid JSON array that conforms exactly to this schema:
+        {schema_json}
 
         Do not include any explanation or additional text - return only the JSON array.
         """
 
-        response = generate_response(prompt, ai_model)
+        # Generate with intelligent retry
+        max_retries = 3
+        fallback_used = False
 
-        # Clean the response - remove markdown code blocks
-        response = response.strip()
-        if response.startswith('```json'):
-            response = response[7:]
-        if response.startswith('```'):
-            response = response[3:]
-        if response.endswith('```'):
-            response = response[:-3]
-        response = response.strip()
+        for attempt in range(max_retries):
+            # Check circuit breaker
+            circuit_status = get_circuit_breaker_status()
 
-        try:
-            terms = json.loads(response)
-            if isinstance(terms, list) and all(isinstance(term, str) for term in terms):
+            if circuit_status['is_open']:
+                print(colored(f"🚫 Circuit breaker OPEN for search terms (failure rate: {circuit_status['failure_rate']:.1%})", "red"))
+                section_terms[section_id] = [text.lower()[:20], 'video', 'content']
+                break
+
+            # No fallback prompt - force failure and retry with OpenAI
+            # if attempt == max_retries - 1 and not fallback_used:
+            #     print(colored(f"🔄 Section {section_id} attempt {attempt + 1}/{max_retries}: Using fallback prompt", "yellow"))
+            #     prompt = get_fallback_prompt('search_terms', prompt, 'fr' if 'fr' in text.lower() else 'en')
+            #     fallback_used = True
+            #     attempt = -1  # Reset for fallback attempt
+            #     continue
+
+            response = generate_response(prompt, ai_model, schema_name='search_terms')
+
+            # Clean the response - remove markdown code blocks
+            response = response.strip()
+            if response.startswith('```json'):
+                response = response[7:]
+            if response.startswith('```'):
+                response = response[3:]
+            if response.endswith('```'):
+                response = response[:-3]
+            response = response.strip()
+
+            # Validate
+            is_valid, error_msg = validate_json_response(response, 'search_terms')
+            if is_valid:
+                terms = json.loads(response)
                 section_terms[section_id] = terms
                 print(colored(f"✓ Section {section_id}: {terms}", "cyan"))
+                break
             else:
-                # Fallback to basic terms
-                section_terms[section_id] = section.get('search_keywords', [visual_theme.lower()])
-                print(colored(f"⚠️ Section {section_id}: Using fallback terms {section_terms[section_id]}", "yellow"))
-
-        except json.JSONDecodeError:
-            # Fallback
+                print(colored(f"⚠️ Section {section_id} attempt {attempt + 1}/{max_retries}: Validation failed: {error_msg}", "yellow"))
+                if attempt == max_retries - 1:
+                    print(colored(f"⚠️ Section {section_id}: JSON parse failed, using fallback ['{text.lower()[:20]}', 'video', 'content']", "yellow"))
+                    section_terms[section_id] = [text.lower()[:20], 'video', 'content']
+        else:
+            # Fallback to basic terms
             section_terms[section_id] = section.get('search_keywords', [visual_theme.lower()])
-            print(colored(f"⚠️ Section {section_id}: JSON parse failed, using fallback {section_terms[section_id]}", "yellow"))
+            print(colored(f"⚠️ Section {section_id}: Using fallback terms {section_terms[section_id]}", "yellow"))
 
     return section_terms
 
@@ -664,22 +825,24 @@ def match_videos_to_sections(structured_script: dict, section_terms: dict, avail
 
         VISUAL THEME: {visual_theme}
         DESIRED MOOD: {mood}
+        SEARCH TERMS FOR THIS SECTION: {', '.join(section_terms.get(section_id, []))}
 
         AVAILABLE VIDEOS (numbered 1 to {len(videos)}):
-        {chr(10).join([f"{i+1}. Video showing relevant visual content" for i in range(len(videos))])}
+        {chr(10).join([f"{i+1}. Video from search term: {section_terms.get(section_id, ['unknown'])[min(i, len(section_terms.get(section_id, []))-1)]}" for i in range(len(videos))])}
 
         Consider:
-        - Semantic relevance to the script content
-        - Visual coherence with the described scene
-        - Emotional tone matching the mood
-        - How well it supports the narrative flow
+        - Direct relevance to the search terms and script content
+        - Logical flow: Does the video visually follow the narrative thread of the text?
+        - Coherence for human viewers: Images should make sense in sequence with the spoken words
+        - Emotional and visual alignment with the theme and mood
+        - STRICT THEME COMPLIANCE: Ensure videos directly relate to the VISUAL THEME ({visual_theme}) and avoid any unrelated or off-topic content like sports, modern activities, or mismatched subjects.
 
-        Return ONLY the number (1, 2, 3, etc.) of the best matching video.
+        Return ONLY the number (1, 2, 3, etc.) of the best matching video that ensures logical storytelling.
         Do not include any explanation, just the number.
         """
 
         try:
-            response = generate_response(prompt, ai_model)
+            response = generate_response(prompt, ai_model, schema_name='metadata')
             choice = int(response.strip()) - 1  # Convert to 0-based index
 
             if 0 <= choice < len(videos):
@@ -713,36 +876,75 @@ def generate_metadata(video_subject: str, script: str, ai_model: str) -> Tuple[s
         # Sanitize script for prompts
         sanitized_script = sanitize_script_for_prompt(script, max_length=100)
 
-        # Build prompt for title
-        title_prompt = f"""
-        Generate a catchy and SEO-friendly title for a YouTube shorts video about {video_subject}.
-        """
+        # Build prompt for metadata
+        schema_json = get_schema_as_json('metadata')
+        prompt = f"""
+        Generate metadata for a YouTube Shorts video about {video_subject}.
 
-        # Generate title
-        title = generate_response(title_prompt, ai_model).strip()
-
-        # Build prompt for description
-        description_prompt = f"""
-        Write a brief and engaging description for a YouTube shorts video about {video_subject}.
         The video is based on the following script summary:
         {sanitized_script}
+
+        CRITICAL: Respond ONLY with a valid JSON object that conforms exactly to this schema:
+        {schema_json}
+
+        Requirements:
+        - Title should be catchy, SEO-friendly, and under 100 characters
+        - Description should be engaging, under 500 characters, and include relevant hashtags
+        - Keywords should be relevant search terms for YouTube discovery
+        - All content should be in the same language as the video subject
+
+        Return only the JSON object, no additional text.
         """
 
-        # Generate description
-        description = generate_response(description_prompt, ai_model).strip()
+        # Generate with intelligent retry
+        max_retries = 3
+        fallback_used = False
 
-        # Generate keywords (this function already sanitizes internally)
-        keywords = get_search_terms(video_subject, 6, script, ai_model)
+        for attempt in range(max_retries):
+            # Check circuit breaker
+            circuit_status = get_circuit_breaker_status()
 
-        return title, description, keywords
+            if circuit_status['is_open']:
+                print(colored(f"🚫 Circuit breaker OPEN for metadata (failure rate: {circuit_status['failure_rate']:.1%})", "red"))
+                break  # Will use fallback below
+
+            # No fallback prompt - force failure and retry with OpenAI
+            # if attempt == max_retries - 1 and not fallback_used:
+            #     print(colored(f"🔄 Metadata attempt {attempt + 1}/{max_retries}: Using fallback prompt", "yellow"))
+            #     prompt = get_fallback_prompt('metadata', prompt, 'fr' if 'fr' in video_subject.lower() else 'en')
+            #     fallback_used = True
+            #     attempt = -1  # Reset for fallback attempt
+            #     continue
+
+            response = generate_response(prompt, ai_model)
+
+            # Clean response
+            response = response.strip()
+            if response.startswith('```json'):
+                response = response[7:]
+            if response.startswith('```'):
+                response = response[3:]
+            if response.endswith('```'):
+                response = response[:-3]
+            response = response.strip()
+
+            # Validate
+            is_valid, error_msg = validate_json_response(response, 'metadata')
+            if is_valid:
+                metadata = json.loads(response)
+                return metadata['title'], metadata['description'], metadata['keywords']
+            else:
+                print(colored(f"⚠️ Metadata attempt {attempt + 1}/{max_retries}: Validation failed: {error_msg}", "yellow"))
+                if attempt == max_retries - 1:
+                    print(colored("All metadata generation attempts failed, using fallback", "yellow"))
 
     except Exception as e:
         print(colored(f"⚠️ Error generating metadata: {e}", "yellow"))
-        print(colored("Using fallback metadata...", "yellow"))
 
-        # Fallback metadata
-        title = f"Amazing {video_subject} Video"
-        description = f"Check out this incredible video about {video_subject}! #Shorts #Viral"
-        keywords = [video_subject.lower(), "amazing", "viral", "shorts"]
+    # Fallback metadata
+    print(colored("Using fallback metadata...", "yellow"))
+    title = f"Amazing {video_subject} Video"
+    description = f"Check out this incredible video about {video_subject}! #Shorts #Viral"
+    keywords = [video_subject.lower(), "amazing", "viral", "shorts"]
 
-        return title, description, keywords
+    return title, description, keywords

@@ -1,0 +1,74 @@
+Document de Refactorisation : Pipeline Vidéo Haute Qualité Postable Directement (VIDEO FARMER)
+Auteur : VIDEO FARMER (Expert AI Python pour Génération Vidéo)
+Date : [Insérer Date]
+Objectif : Transformer le système actuel (frontend app.js + backend implicite) pour produire des vidéos de haute qualité (1080p+, synchronisées, conformes YouTube/TikTok) directement postables sans manipulation manuelle. Éliminer les échecs, optimiser le pipeline input→vidéo, et assurer robustesse locale. Basé sur standards FFmpeg, AI (Stable Diffusion, GPT-4), TTS (ElevenLabs).
+
+Hypothèses : Déploiement local uniquement. Backend en Python (FastAPI/Celery). Frontend JS reste interface, mais logique renforcée.
+
+1. Analyse des Défauts Actuels (Résumé Sévère)
+Prompt/Input Bruts : Pas d'ingénierie ; prompts malformés génèrent contenu incohérent.
+Pipeline Linéaire Fragile : Pas d'itération, validation, ou qualité checks.
+Rendu Non Optimisé : Vidéos low-res, désynchronisées, non conformes.
+Pas de Post-Processing : Aucune assurance "postable" (format, guidelines).
+Impact : 70-80% des vidéos nécessitent edits manuels ; taux échec élevé.
+2. Principes de Refactorisation
+Qualité First : Chaque étape validée (ex. : score qualité >8/10 via AI).
+Pipeline Itératif : Draft → Refine → Render → Validate.
+Automatisation Totale : Zéro intervention humaine post-input.
+Métriques : Temps <3min/vidéo ; Résolution 1080p ; Conformité 100% ; Coût optimisé.
+Technos : Backend : Python + libs (moviepy, openai, diffusers). Frontend : Validation JS (Zod).
+3. Étapes de Refactorisation (Par Priorité)
+Étape 1 : Renforcer la Logique Prompt/Input (Frontend + Backend)
+Frontend (app.js) :
+
+Ajouter validation stricte : videoSubject non vide, <500 chars ; customPrompt sanitizé (pas de scripts).
+Introduire templates prompts : Ex. : "Génère un script engageant de {paragraphNumber} paragraphes sur {videoSubject} en {scriptLanguage}, adapté à une vidéo de {videoDuration}s."
+Calcul dynamique : Estimer tokens AI et ajuster durée si trop long.
+Changement : Remplacer collecte brute par fonction buildPromptData() avec engineering.
+Backend :
+
+Nouveau module prompt_engine.py : Utiliser LangChain pour chaines prompts (ex. : refine script avec feedback AI).
+Validation : Modérer contenu (OpenAI Moderation) ; rejeter prompts offensants.
+Impact : Scripts cohérents, narratifs fluides.
+Étape 2 : Pipeline Itératif et Modulaire (Backend Principal)
+Structure : Diviser en étapes asynchrones (Celery tasks) :
+Draft Script : Générer texte via AI, valider longueur/durée.
+Générer Assets : Images (Stable Diffusion), Audio (TTS), Musique (auto-select basée thème).
+Assemblage : Synchroniser avec FFmpeg (audio/video aligné, subtitles burn-in).
+Validation : Check qualité (résolution, bitrate 5Mbps, pas de glitches) ; conformité plateforme (YouTube : <15min, pas de copyright).
+Optimisations : Parallélisation (threads pour images) ; fallback AI si échec.
+Nouveau Fichier : pipeline.py (orchestrateur).
+Étape 3 : Post-Processing pour Qualité Postable
+Rendu Haute Déf : Forcer 1080p, codec H.264, FPS 30. Ajouter thumbnails auto (via AI).
+Synchronisation : Utiliser Whisper pour aligner subtitles/audio précisément.
+Conformité : Intégrer checks (ex. : API YouTube pour test upload simulé).
+Compression : Optimiser taille (<100MB) sans perte qualité.
+Impact : Vidéos prêtes pour upload direct.
+Étape 4 : Améliorer Robustesse et Feedback (Frontend + Backend)
+Frontend :
+
+Ajouter progress bar (WebSocket pour status backend).
+Gestion erreurs : Retry auto, notifications détaillées (pas alerts).
+Preview : Générer thumbnail/script avant full render.
+Changement : Étendre generateVideo() avec états (draft, rendering).
+Backend :
+
+Logs structurés (ELK stack local).
+Monitoring : Métriques temps/qualité.
+Cancel amélioré : Kill tasks proprement.
+Étape 5 : Optimisations Avancées
+AI Tuning : Fine-tune modèles pour vidéos (ex. : LoRA pour style cohérent).
+Ressources : GPU pooling, cache assets.
+Scalabilité : Support batch (multi-vidéos).
+Sécurité Locale : Input sanitization stricte.
+4. Plan d'Implémentation
+Phase 1 (1-2 semaines) : Prompt engineering + validation frontend.
+Phase 2 (2-3 semaines) : Pipeline backend modulaire.
+Phase 3 (1 semaine) : Post-processing + tests qualité.
+Tests : 100 vidéos ; taux postabilité >95%.
+Outils : Git pour versioning ; Docker pour isolation locale.
+5. Risques et Mitigations
+Risque : AI hallucinations → Mitigation : Validation humaine simulée (AI checker).
+Risque : Performance → Mitigation : Profiling (cProfile).
+Coût : API AI → Mitigation : Quotas et fallbacks gratuits.
+Conclusion : Cette refactorisation transforme un prototype en système pro. Vidéos haute qualité, postables directement. Si approuvé, fournir code snippets pour implémentation. Contact VIDEO FARMER pour détails.

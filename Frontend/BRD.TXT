@@ -1,0 +1,49 @@
+Objectif Détaillé du Projet : Système de Génération Automatisée de Vidéos Virales pour YouTube Shorts et TikTok Reels
+Le projet vise à développer et maintenir un système entièrement automatisé de génération de vidéos courtes, optimisées pour les plateformes sociales comme YouTube Shorts et TikTok Reels. L'objectif principal est de produire du contenu de haute qualité, engageant et viral, qui maximise l'engagement des utilisateurs (vues, likes, partages) tout en respectant les règles des plateformes (pas de violations de droits d'auteur, pas de contenu frappé). Ce système doit être robuste, évolutif et capable de fonctionner en production sans intervention humaine, en intégrant des technologies d'IA avancées pour la création de contenu original.
+
+1. Spécifications Techniques des Vidéos Produites
+Durée : Chaque vidéo doit durer entre 45 et 60 secondes, avec une tolérance stricte pour éviter les vidéos trop courtes (problème historique résolu via des contraintes AI et des validations).
+Format et Résolution : Aspect ratio 9:16 (portrait vertical), résolution 1920x1080 pixels (Full HD) pour une compatibilité optimale avec les mobiles et les algorithmes des plateformes.
+Contenu : Vidéos uniques et originales, composées de clips stock (images/vidéos libres de droits), d'effets visuels (zoom, fade-in/fade-out), de musique de fond (sélectionnée automatiquement depuis une bibliothèque), de voix off générée par IA (TTS), et de sous-titres synchronisés.
+Qualité et Engagement : Le contenu doit être viral, c'est-à-dire accrocheur, éducatif, divertissant ou informatif, avec des hooks forts dans les premières secondes. Éviter tout contenu susceptible de recevoir des strikes (violations de droits, langage inapproprié, etc.).
+Langue : Contenu monolingue (par exemple, français ou anglais selon la configuration), sans mélange de langues pour maintenir la cohérence et éviter les erreurs de parsing.
+2. Fonctionnalités Clés du Système
+Automatisation Complète : Le système doit traiter une requête utilisateur (par exemple, un thème ou un prompt) et générer une vidéo complète sans intervention manuelle. Cela inclut la génération de script, la recherche de médias, l'assemblage vidéo, l'ajout d'audio et de sous-titres, et l'upload automatique.
+IA Intégrée :
+Utilisation de modèles AI comme GPT-4o (OpenAI) ou Gemini pour générer des scripts narratifs, des termes de recherche pour médias, et des métadonnées (titres, descriptions, hashtags).
+Paramètres stricts : Température à 0.1, top_p à 0.1 pour garantir la cohérence et la fiabilité, évitant les hallucinations ou les sorties imprévisibles.
+Gestion des quotas : Routage intelligent entre fournisseurs AI (OpenAI, Gemini) avec fallbacks, mais priorisation de la qualité (pas de dégradation en cas de quota épuisé).
+Médias et Ressources :
+Intégration d'APIs de stock (Pexels, Pixabay, Coverr, Freepik) pour des vidéos/images libres de droits.
+TTS via TikTok pour une voix naturelle et engageante.
+Sous-titres générés par AssemblyAI pour l'accessibilité.
+Musique : Sélection automatique depuis un dossier ZIP de pistes libres de droits, avec synchronisation audio.
+Validation et Fiabilité :
+Schémas JSON pour valider toutes les sorties AI (scripts, métadonnées) et éviter les erreurs de parsing.
+Circuit breaker et health checks pour détecter les pannes (quotas AI, erreurs réseau).
+Retry logic pour les appels API échoués.
+Logging détaillé pour le débogage et l'audit.
+Upload et Distribution : Intégration avec les APIs de YouTube et TikTok pour l'upload automatique, avec optimisation des métadonnées pour le SEO (hashtags, descriptions accrocheuses).
+3. Architecture et Technologies
+Backend : Application Python basée sur Flask, avec des modules dédiés :
+main.py : Point d'entrée API pour la génération, gestion des requêtes et orchestration.
+gpt.py : Gestion des appels AI pour les scripts et métadonnées.
+video.py : Assemblage vidéo avec MoviePy, effets visuels et validation de format.
+ai_orchestrator.py : Routage AI avec quotas et fallbacks.
+utils.py : Utilitaires (sélection musique, nettoyage dossiers).
+Autres : pipeline.py, prompt_engine.py, search.py, etc., pour la modularité.
+Dépendances : Gestion via requirements.txt, incluant MoviePy, jsonschema, aiohttp, etc. Éviter les conflits de versions.
+Déploiement : Conteneurisé avec Docker (Dockerfile, docker-compose.yml) pour une scalabilité, avec variables d'environnement sécurisées.
+Sécurité et Conformité : Pas d'exfiltration de données sensibles, respect des copyrights, conformité aux politiques des plateformes.
+4. Critères de Succès et Métriques
+Fiabilité : Taux de succès >95% pour la génération complète (pas d'échecs dus à des parsing, quotas ou formats).
+Qualité : Vidéos engageantes avec des vues/engagements élevés (cible : viralité mesurée par analytics des plateformes).
+Performance : Temps de génération <5 minutes par vidéo, gestion de charges multiples.
+Évolutivité : Capable de traiter des milliers de vidéos par jour, avec monitoring et mises à jour faciles.
+Feedback Loop : Audits réguliers via logs, corrections itératives pour améliorer la qualité (ex. : extension durée, pureté langue).
+5. Risques et Mitigation
+Échecs AI : Mitigés par des prompts stricts, validations JSON et fallbacks contrôlés.
+Quotas et Coûts : Monitoring des usages, optimisation des appels.
+Violations : Filtres pour éviter les contenus problématiques.
+Maintenance : Tests automatisés, documentation (README, guides de déploiement).
+Ce récapitulatif détaillé doit guider l'alignement du code : chaque module doit contribuer directement à ces objectifs, avec des validations intégrées pour assurer la conformité. Si des ajustements sont nécessaires, priorisez les tests end-to-end pour valider les vidéos produites.

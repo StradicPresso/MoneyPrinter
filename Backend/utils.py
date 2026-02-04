@@ -124,6 +124,11 @@ def choose_random_song() -> str:
     """
     try:
         songs = os.listdir("../Songs")
+        # Filter out non-audio files (e.g., zip files)
+        audio_extensions = ['.mp3', '.wav', '.m4a', '.aac', '.ogg']
+        songs = [s for s in songs if any(s.lower().endswith(ext) for ext in audio_extensions)]
+        if not songs:
+            raise FileNotFoundError("No audio files found in Songs directory")
         song = random.choice(songs)
         logger.info(colored(f"Chose song: {song}", "green"))
         return f"../Songs/{song}"

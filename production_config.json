@@ -1,0 +1,20 @@
+{
+  "environment": "production",
+  "features": {
+    "circuit_breaker": true,
+    "intelligent_caching": true,
+    "prometheus_metrics": true,
+    "streaming_optimization": true,
+    "enhanced_monitoring": true
+  },
+  "monitoring": {
+    "health_check_interval": 60,
+    "alert_thresholds": {
+      "success_rate": 0.8,
+      "parsing_rate": 0.9,
+      "max_latency": 30.0
+    }
+  },
+  "deployment_timestamp": 1770183225.7431664,
+  "version": "2.0-professional"
+}

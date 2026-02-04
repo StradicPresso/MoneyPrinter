@@ -118,19 +118,34 @@ const generateVideo = () => {
   // Show cancel button
   cancelButton.classList.remove("hidden");
 
-  // Get values from input fields
-  const videoSubjectValue = videoSubject.value;
-  const aiModelValue = aiModel.value;
-  const voiceValue = voice.value;
+  let retryCount = 0;
 
-  const scriptLanguageValue = scriptLanguage.value;
-  const paragraphNumberValue = paragraphNumber.value;
+  // Get values from input fields
+  // Validation
+  const subject = videoSubject.value.trim();
+  if (!subject || subject.length > 500) {
+    alert("Video subject must be non-empty and less than 500 characters.");
+    return;
+  }
+  const sanitizedCustomPrompt = customPrompt.value.replace(/<script[^>]*>.*?<\/script>/gi, '');
+  // Dynamic calculation
+  const estimatedTokens = (subject.length + sanitizedCustomPrompt.length + scriptLanguage.value.length + paragraphNumber.value.length) / 4;
+  const modelLimit = 4096;
+  let duration = parseInt(videoDuration.value);
+  if (estimatedTokens > modelLimit) {
+    duration = Math.max(10, Math.floor(duration * (modelLimit / estimatedTokens)));
+    videoDuration.value = duration;
+    // Update display
+    const durationValue = document.getElementById("durationValue");
+    if (durationValue) durationValue.textContent = duration + "s";
+  }
+  // Template
+  const promptTemplate = `Génère un script engageant de ${paragraphNumber.value} paragraphes sur ${subject} en ${scriptLanguage.value}, adapté à une vidéo de ${duration}s.`;
   const youtubeUpload = youtubeToggle.checked;
   const useMusicToggleState = useMusicToggle.checked;
   const useGoogleVision = useGoogleVisionToggle.checked;
   const threads = document.querySelector("#threads").value;
   const zipUrlValue = zipUrl.value;
-  const customPromptValue = customPrompt.value;
   const subtitlesPosition = document.querySelector("#subtitlesPosition").value;
   const colorHexCode = document.querySelector("#subtitlesColor").value;
 
@@ -139,19 +154,19 @@ const generateVideo = () => {
 
   // Construct data to be sent to the server
   const data = {
-    videoSubject: videoSubjectValue,
-    aiModel: aiModelValue,
-    voice: voiceValue,
-    scriptLanguage: scriptLanguageValue,
-    paragraphNumber: paragraphNumberValue,
-    videoDuration: parseInt(videoDuration.value),
+    videoSubject: subject,
+    aiModel: aiModel.value,
+    voice: voice.value,
+    scriptLanguage: scriptLanguage.value,
+    paragraphNumber: parseInt(paragraphNumber.value),
+    videoDuration: duration,
     automateYoutubeUpload: youtubeUpload,
     useMusic: useMusicToggleState,
     useGoogleVision: useGoogleVision,
     zipUrl: zipUrlValue,
     threads: threads,
     subtitlesPosition: subtitlesPosition,
-    customPrompt: customPromptValue,
+    customPrompt: promptTemplate,
     color: colorHexCode,
   };
 
@@ -174,8 +189,17 @@ const generateVideo = () => {
       cancelButton.classList.add("hidden");
     })
     .catch((error) => {
-      alert("An error occurred. Please try again later.");
-      console.log(error);
+      if (retryCount < 1) {
+        retryCount++;
+        generateVideo();
+      } else {
+        alert("An error occurred after retry. Please try again later.");
+        console.log(error);
+        // Reset UI
+        generateButton.disabled = false;
+        generateButton.classList.remove("hidden");
+        cancelButton.classList.add("hidden");
+      }
     });
 };
 
@@ -290,6 +314,18 @@ document.addEventListener("DOMContentLoaded", (event) => {
     aiModel.value = "g4f";
   }
   updateCostIndicator();
+
+  // WebSocket for progress and preview
+  const socket = new WebSocket('ws://localhost:8080/ws');
+  socket.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.type === 'progress') {
+      const progressBar = document.getElementById('progressBar');
+      if (progressBar) progressBar.value = data.percent;
+    } else if (data.type === 'preview') {
+      alert('Preview Script: ' + data.script);
+    }
+  };
 });
 
 // Save the data to localStorage when the user changes the value

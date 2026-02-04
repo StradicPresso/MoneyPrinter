@@ -4,6 +4,7 @@ import uuid
 import requests
 import srt_equalizer
 import assemblyai as aai
+from PIL import Image
 
 from typing import List
 from moviepy.editor import *
@@ -203,19 +204,27 @@ def combine_videos(video_paths: List[str], max_duration: int, max_clip_duration:
             clip = clip.set_fps(30)
 
             # Not all videos are same size,
-            # so we need to resize them
-            if round((clip.w/clip.h), 4) < 0.5625:
-                clip = crop(clip, width=clip.w, height=round(clip.w/0.5625), \
+            # so we need to resize them for 9:16 Shorts format
+            target_aspect = 9/16  # 0.5625 for vertical Shorts
+            if clip.w / clip.h > target_aspect:
+                # Too wide, crop width
+                new_width = round(target_aspect * clip.h)
+                clip = crop(clip, width=new_width, height=clip.h, \
                             x_center=clip.w / 2, \
                             y_center=clip.h / 2)
             else:
-                clip = crop(clip, width=round(0.5625*clip.h), height=clip.h, \
+                # Too tall, crop height
+                new_height = round(clip.w / target_aspect)
+                clip = crop(clip, width=clip.w, height=new_height, \
                             x_center=clip.w / 2, \
                             y_center=clip.h / 2)
-            clip = clip.resize((1080, 1920))
+            clip = clip.resize((1080, 1920))  # 9:16 resolution for Shorts
 
             if clip.duration > max_clip_duration:
                 clip = clip.subclip(0, max_clip_duration)
+
+            # Add fade effects for smoother transitions
+            clip = clip.fadein(0.5).fadeout(0.5)
 
             clips.append(clip)
             tot_dur += clip.duration
@@ -270,6 +279,45 @@ def generate_video(combined_video_path: str, tts_path: str, subtitles_path: str,
     audio = AudioFileClip(tts_path)
     result = result.set_audio(audio)
 
-    result.write_videofile("../temp/output.mp4", threads=threads or 2)
+    result.write_videofile("../temp/output.mp4", threads=threads or 2, bitrate="5000k")
+
+    # Generate thumbnail
+    thumbnail = result.get_frame(0)
+    Image.fromarray((thumbnail * 255).astype('uint8')).save("../output_thumbnail.jpg")
 
     return "output.mp4"
+
+
+def validate_video(video_path: str) -> bool:
+    """
+    Validate the final video for postability.
+    
+    Args:
+        video_path (str): Path to the video file.
+        
+    Returns:
+        bool: True if valid, raises ValueError if not.
+    """
+    import ffmpeg
+    probe = ffmpeg.probe(video_path)
+    width = int(probe['streams'][0]['width'])
+    height = int(probe['streams'][0]['height'])
+    aspect_ratio = width / height
+    if not (0.5 < aspect_ratio < 0.7):  # Allow 9:16 (0.5625) with tolerance
+        raise ValueError(f"Aspect ratio {aspect_ratio:.2f} not suitable for Shorts (need ~0.56 for 9:16)")
+    if width < 720 or height < 1280:
+        raise ValueError(f"Resolution {width}x{height} too low for Shorts, need >=720x1280")
+    bitrate = int(probe['format']['bit_rate'])
+    if bitrate < 4900000:  # Allow slight tolerance below 5000k
+        raise ValueError(f"Bitrate {bitrate} too low, need >=4900000")
+    duration = float(probe['format']['duration'])
+    if duration > 900:
+        raise ValueError(f"Duration {duration}s too long, need <=900s")
+    size_mb = int(probe['format']['size']) / (1024 * 1024)
+    if size_mb > 100:
+        raise ValueError(f"Size {size_mb}MB too large, need <=100MB")
+    if probe['format']['format_name'] != 'mov,mp4,m4a,3gp,3g2,mj2':
+        # Check if mp4
+        if 'mp4' not in probe['format']['format_name']:
+            raise ValueError("Format not MP4")
+    return True

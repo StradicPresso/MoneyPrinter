@@ -27,10 +27,10 @@ class VideoScorer:
     WEIGHT_FORMAT = 25
     
     # Optimal ranges
-    MIN_DURATION = 15
-    MAX_DURATION = 60
-    OPTIMAL_MIN = 25
-    OPTIMAL_MAX = 45
+    MIN_DURATION = 10
+    MAX_DURATION = 90
+    OPTIMAL_MIN = 15
+    OPTIMAL_MAX = 60
     
     # Resolution scores
     RESOLUTION_4K = 100  # 2160p+
