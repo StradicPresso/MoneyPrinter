@@ -5,6 +5,8 @@ import random
 import logging
 import zipfile
 import requests
+import shutil
+import stat
 
 def colored(text, color):
     return text
@@ -16,7 +18,8 @@ logger = logging.getLogger(__name__)
 
 def clean_dir(path: str) -> None:
     """
-    Removes every file in a directory.
+    Removes every file and subdirectory in a directory.
+    Handles permission errors gracefully by retrying with different approaches.
 
     Args:
         path (str): Path to directory.
@@ -28,15 +31,49 @@ def clean_dir(path: str) -> None:
         if not os.path.exists(path):
             os.mkdir(path)
             logger.info(f"Created directory: {path}")
+            return
 
-        for file in os.listdir(path):
-            file_path = os.path.join(path, file)
-            os.remove(file_path)
-            logger.info(f"Removed file: {file_path}")
+        # Function to handle permission errors
+        def on_rm_error(func, path, exc_info):
+            # Change permissions and try again
+            try:
+                os.chmod(path, stat.S_IWRITE)
+                func(path)
+            except Exception as e:
+                logger.warning(f"Could not remove {path}: {str(e)}")
+
+        # Remove all contents recursively
+        for root, dirs, files in os.walk(path, topdown=False):
+            # Remove files
+            for file in files:
+                file_path = os.path.join(root, file)
+                try:
+                    os.remove(file_path)
+                    logger.info(f"Removed file: {file_path}")
+                except Exception as e:
+                    logger.warning(f"Could not remove file {file_path}: {str(e)}")
+
+            # Remove directories
+            for dir_name in dirs:
+                dir_path = os.path.join(root, dir_name)
+                try:
+                    shutil.rmtree(dir_path, onerror=on_rm_error)
+                    logger.info(f"Removed directory: {dir_path}")
+                except Exception as e:
+                    logger.warning(f"Could not remove directory {dir_path}: {str(e)}")
 
         logger.info(colored(f"Cleaned {path} directory", "green"))
+
     except Exception as e:
         logger.error(f"Error occurred while cleaning directory {path}: {str(e)}")
+        # Try alternative approach with shutil.rmtree
+        try:
+            logger.info(f"Attempting alternative cleanup for {path}...")
+            shutil.rmtree(path, onerror=on_rm_error)
+            os.makedirs(path, exist_ok=True)
+            logger.info(colored(f"Successfully cleaned {path} with alternative method", "green"))
+        except Exception as e2:
+            logger.error(f"Alternative cleanup also failed for {path}: {str(e2)}")
 
 def fetch_songs(zip_url: str) -> None:
     """

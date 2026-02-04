@@ -51,15 +51,36 @@ def __generate_subtitles_assemblyai(audio_path: str, voice: str) -> str:
 
     language_mapping = {
         "br": "pt",
-        "id": "en", #AssemblyAI doesn't have Indonesian 
+        "id": "en", #AssemblyAI doesn't have Indonesian
         "jp": "ja",
         "kr": "ko",
+        # French voices mapping
+        "fr_001": "fr",
+        "fr_002": "fr",
+        # German voices mapping
+        "de_001": "de",
+        "de_002": "de",
+        # Spanish voices mapping
+        "es_002": "es",
+        "es_mx_002": "es",
+        # Portuguese voices mapping
+        "br_001": "pt",
+        "br_003": "pt",
+        "br_004": "pt",
+        "br_005": "pt",
     }
+
+    # Extract base language code (remove voice variant)
+    base_voice = voice.split('_')[0] if '_' in voice else voice
 
     if voice in language_mapping:
         lang_code = language_mapping[voice]
+    elif base_voice in language_mapping:
+        lang_code = language_mapping[base_voice]
     else:
-        lang_code = voice
+        # Default fallback to English for unsupported languages
+        lang_code = "en"
+        print(colored(f"[!] Unsupported language '{voice}', falling back to English", "yellow"))
 
     aai.settings.api_key = ASSEMBLY_AI_API_KEY
     config = aai.TranscriptionConfig(language_code=lang_code)
@@ -213,7 +234,7 @@ def generate_video(combined_video_path: str, tts_path: str, subtitles_path: str,
     Args:
         combined_video_path (str): The path to the combined video.
         tts_path (str): The path to the text-to-speech audio.
-        subtitles_path (str): The path to the subtitles.
+        subtitles_path (str): The path to the subtitles (can be None).
         threads (int): The number of threads to use for the video processing.
         subtitles_position (str): The position of the subtitles.
 
@@ -233,12 +254,17 @@ def generate_video(combined_video_path: str, tts_path: str, subtitles_path: str,
     # Split the subtitles position into horizontal and vertical
     horizontal_subtitles_position, vertical_subtitles_position = subtitles_position.split(",")
 
-    # Burn the subtitles into the video
-    subtitles = SubtitlesClip(subtitles_path, generator)
-    result = CompositeVideoClip([
-        VideoFileClip(combined_video_path),
-        subtitles.set_pos((horizontal_subtitles_position, vertical_subtitles_position))
-    ])
+    # Create video with or without subtitles
+    if subtitles_path is not None:
+        # Burn the subtitles into the video
+        subtitles = SubtitlesClip(subtitles_path, generator)
+        result = CompositeVideoClip([
+            VideoFileClip(combined_video_path),
+            subtitles.set_pos((horizontal_subtitles_position, vertical_subtitles_position))
+        ])
+    else:
+        # No subtitles, just use the combined video
+        result = VideoFileClip(combined_video_path)
 
     # Add the audio
     audio = AudioFileClip(tts_path)

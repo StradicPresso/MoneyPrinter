@@ -1,25 +1,77 @@
-const videoSubject = document.querySelector("#videoSubject");
-const aiModel = document.querySelector("#aiModel");
-const voice = document.querySelector("#voice");
-const zipUrl = document.querySelector("#zipUrl");
-const paragraphNumber = document.querySelector("#paragraphNumber");
-const youtubeToggle = document.querySelector("#youtubeUploadToggle");
-const useMusicToggle = document.querySelector("#useMusicToggle");
-const customPrompt = document.querySelector("#customPrompt");
-const generateButton = document.querySelector("#generateButton");
-const cancelButton = document.querySelector("#cancelButton");
+// Define constants inside DOMContentLoaded to ensure elements exist
+let videoSubject, aiModel, voice, scriptLanguage, zipUrl, paragraphNumber, videoDuration;
+let youtubeToggle, useMusicToggle, useGoogleVisionToggle, customPrompt;
+let generateButton, cancelButton, advancedOptionsToggle;
 
-const advancedOptionsToggle = document.querySelector("#advancedOptionsToggle");
+// API Cost Configuration - Aligned with Backend Orchestrator
+const API_COSTS = {
+  "g4f": {
+    name: "G4F (Multi-Provider)",
+    cost: "Free",
+    badge: "🆓 100% Free",
+    badgeClass: "bg-green-100 border-green-300 text-green-700",
+    description: "Free AI using multiple providers (Gemini, DeepAI, ChatGPT-ES, GPT-Go)",
+    details: "Unlimited • Multiple fallbacks • No quotas"
+  },
+  "gemini": {
+    name: "Google Gemini",
+    cost: "Free (Limited)",
+    badge: "💚 Free Limited",
+    badgeClass: "bg-blue-100 border-blue-300 text-blue-700",
+    description: "Google's Gemini models with daily quota limits",
+    details: "Free tier • Daily limits • Fast responses"
+  },
+  "openai-gpt4o": {
+    name: "OpenAI GPT-4o",
+    cost: "$0.03-0.06/1K tokens",
+    badge: "💎 Premium (~$0.10-0.30/video)",
+    badgeClass: "bg-purple-100 border-purple-300 text-purple-700",
+    description: "Premium OpenAI GPT-4o with strict quota management",
+    details: "3 calls/session • Highest quality • Paid fallback"
+  }
+};
 
-advancedOptionsToggle.addEventListener("click", () => {
-  // Change Emoji, from ▼ to ▲ and vice versa
-  const emoji = advancedOptionsToggle.textContent;
-  advancedOptionsToggle.textContent = emoji.includes("▼")
-    ? "Show less Options ▲"
-    : "Show Advanced Options ▼";
-  const advancedOptions = document.querySelector("#advancedOptions");
-  advancedOptions.classList.toggle("hidden");
-});
+// Update cost indicator when model changes
+const updateCostIndicator = () => {
+  const selectedModel = aiModel.value;
+  const costData = API_COSTS[selectedModel] || API_COSTS["g4f"]; // Default to G4F
+  
+  const costIndicator = document.getElementById("apiCostIndicator");
+  const costDescription = document.getElementById("costDescription");
+  
+  if (costIndicator) {
+    costIndicator.textContent = costData.badge;
+    costIndicator.className = `ml-3 px-3 py-2 border-2 rounded-md text-sm font-semibold whitespace-nowrap transition-all ${costData.badgeClass}`;
+  }
+  
+  if (costDescription) {
+    costDescription.textContent = costData.description;
+  }
+  
+  console.log(`Model changed to: ${selectedModel} - ${costData.cost}`);
+};
+
+// Listen for model changes - moved inside DOMContentLoaded
+// aiModel.addEventListener("change", updateCostIndicator); // MOVED
+
+// Initialize cost indicator on load - moved inside main DOMContentLoaded
+// document.addEventListener("DOMContentLoaded", () => { // MOVED
+//   // Set G4F as default if no stored preference
+//   if (!localStorage.getItem("aiModelValue")) {
+//     aiModel.value = "g4f";
+//   }
+//   updateCostIndicator();
+// });
+
+// advancedOptionsToggle.addEventListener("click", () => { // MOVED
+//   // Change Emoji, from ▼ to ▲ and vice versa
+//   const emoji = advancedOptionsToggle.textContent;
+//   advancedOptionsToggle.textContent = emoji.includes("▼")
+//     ? "Show less Options ▲"
+//     : "Show Advanced Options ▼";
+//   const advancedOptions = document.querySelector("#advancedOptions");
+//   advancedOptions.classList.toggle("hidden");
+// });
 
 
 const cancelGeneration = () => {
@@ -52,6 +104,13 @@ const cancelGeneration = () => {
 
 const generateVideo = () => {
   console.log("Generating video...");
+  
+  // Check if all required elements exist
+  if (!videoSubject || !aiModel || !voice || !scriptLanguage || !paragraphNumber || !videoDuration) {
+    alert("Error: Some form elements are not loaded properly. Please refresh the page.");
+    return;
+  }
+  
   // Disable button and change text
   generateButton.disabled = true;
   generateButton.classList.add("hidden");
@@ -63,9 +122,12 @@ const generateVideo = () => {
   const videoSubjectValue = videoSubject.value;
   const aiModelValue = aiModel.value;
   const voiceValue = voice.value;
+
+  const scriptLanguageValue = scriptLanguage.value;
   const paragraphNumberValue = paragraphNumber.value;
   const youtubeUpload = youtubeToggle.checked;
   const useMusicToggleState = useMusicToggle.checked;
+  const useGoogleVision = useGoogleVisionToggle.checked;
   const threads = document.querySelector("#threads").value;
   const zipUrlValue = zipUrl.value;
   const customPromptValue = customPrompt.value;
@@ -80,9 +142,12 @@ const generateVideo = () => {
     videoSubject: videoSubjectValue,
     aiModel: aiModelValue,
     voice: voiceValue,
+    scriptLanguage: scriptLanguageValue,
     paragraphNumber: paragraphNumberValue,
+    videoDuration: parseInt(videoDuration.value),
     automateYoutubeUpload: youtubeUpload,
     useMusic: useMusicToggleState,
+    useGoogleVision: useGoogleVision,
     zipUrl: zipUrlValue,
     threads: threads,
     subtitlesPosition: subtitlesPosition,
@@ -114,30 +179,32 @@ const generateVideo = () => {
     });
 };
 
-generateButton.addEventListener("click", generateVideo);
-cancelButton.addEventListener("click", cancelGeneration);
-
-videoSubject.addEventListener("keyup", (event) => {
-  if (event.key === "Enter") {
-    generateVideo();
-  }
-});
 
 // Load the data from localStorage on page load
 document.addEventListener("DOMContentLoaded", (event) => {
+  // Initialize DOM elements
+  videoSubject = document.getElementById("videoSubject");
+  aiModel = document.getElementById("aiModel");
+  voice = document.getElementById("voice");
+  scriptLanguage = document.getElementById("scriptLanguage");
+  zipUrl = document.getElementById("zipUrl");
+  paragraphNumber = document.getElementById("paragraphNumber");
+  videoDuration = document.getElementById("videoDuration");
+  youtubeToggle = document.getElementById("youtubeUploadToggle");
+  useMusicToggle = document.getElementById("useMusicToggle");
+  useGoogleVisionToggle = document.getElementById("useGoogleVisionToggle");
+  customPrompt = document.getElementById("customPrompt");
+  generateButton = document.getElementById("generateButton");
+  cancelButton = document.getElementById("cancelButton");
+  advancedOptionsToggle = document.getElementById("advancedOptionsToggle");
   const voiceSelect = document.getElementById("voice");
   const storedVoiceValue = localStorage.getItem("voiceValue");
 
   if (storedVoiceValue) {
     voiceSelect.value = storedVoiceValue;
   }
-});
 
-// Save the data to localStorage when the user changes the value
-toggles = ["youtubeUploadToggle", "useMusicToggle", "reuseChoicesToggle"];
-fields = ["aiModel", "voice", "paragraphNumber", "videoSubject", "zipUrl", "customPrompt", "threads", "subtitlesPosition", "subtitlesColor"];
-
-document.addEventListener("DOMContentLoaded", () => {
+  // Load toggles from localStorage
   toggles.forEach((id) => {
     const toggle = document.getElementById(id);
     const storedValue = localStorage.getItem(`${id}Value`);
@@ -152,6 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Load fields from localStorage
   fields.forEach((id) => {
     const select = document.getElementById(id);
     const storedValue = localStorage.getItem(`${id}Value`);
@@ -165,4 +233,65 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(`${id}Value`, event.target.value);
     });
   });
+
+  // Video duration slider handling
+  const durationSlider = document.getElementById("videoDuration");
+  const durationValue = document.getElementById("durationValue");
+
+  // Update duration value display
+  const updateDurationDisplay = () => {
+    durationValue.textContent = durationSlider.value + "s";
+  };
+
+  // Initialize duration display
+  updateDurationDisplay();
+
+  // Update display when slider changes
+  durationSlider.addEventListener("input", updateDurationDisplay);
+
+  // Save duration to localStorage
+  durationSlider.addEventListener("change", (event) => {
+    localStorage.setItem("videoDurationValue", event.target.value);
+  });
+
+  // Load duration from localStorage
+  const storedDuration = localStorage.getItem("videoDurationValue");
+  if (storedDuration) {
+    durationSlider.value = storedDuration;
+    updateDurationDisplay();
+  }
+
+  // Add event listeners after elements are initialized
+  generateButton.addEventListener("click", generateVideo);
+  cancelButton.addEventListener("click", cancelGeneration);
+
+  videoSubject.addEventListener("keyup", (event) => {
+    if (event.key === "Enter") {
+      generateVideo();
+    }
+  });
+
+  // Model change listener
+  aiModel.addEventListener("change", updateCostIndicator);
+
+  // Advanced options toggle
+  advancedOptionsToggle.addEventListener("click", () => {
+    // Change Emoji, from ▼ to ▲ and vice versa
+    const emoji = advancedOptionsToggle.textContent;
+    advancedOptionsToggle.textContent = emoji.includes("▼")
+      ? "Show less Options ▲"
+      : "Show Advanced Options ▼";
+    const advancedOptions = document.querySelector("#advancedOptions");
+    advancedOptions.classList.toggle("hidden");
+  });
+
+  // Initialize cost indicator
+  if (!localStorage.getItem("aiModelValue")) {
+    aiModel.value = "g4f";
+  }
+  updateCostIndicator();
 });
+
+// Save the data to localStorage when the user changes the value
+toggles = ["youtubeUploadToggle", "useMusicToggle", "useGoogleVisionToggle", "reuseChoicesToggle"];
+fields = ["aiModel", "voice", "scriptLanguage", "paragraphNumber", "videoSubject", "zipUrl", "customPrompt", "threads", "subtitlesPosition", "subtitlesColor"];

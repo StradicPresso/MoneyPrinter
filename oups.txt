@@ -1,0 +1,89 @@
+Mixkit.co
+JSON/GraphQL/API Endpoints: None detected. No public API; videos are served via direct downloads from individual video pages.
+Headers/Tokens/Query Patterns: N/A
+CDN Patterns for mp4 Delivery: Videos hosted on envatousercontent.com (e.g., https://mixkit-resized.envatousercontent.com/mixkit/... for thumbnails; full videos likely at similar URLs but not exposed in HTML).
+Sitemap/RSS Feeds: sitemap.xml.gz exists but inaccessible via fetch; no RSS detected.
+Headless CMS Detection: Powered by Envato (custom CMS).
+GitHub Unofficial Wrappers: No repositories found for Mixkit API wrappers or scrapers.
+Working Endpoint URLs: N/A (no API).
+Example curl Request: N/A
+Example JS fetch: N/A
+Example Python Request: N/A
+How to Paginate: N/A
+How to Search by Keyword: Manual search via URL (e.g., https://mixkit.co/free-stock-video/search?q=nature); no API.
+Direct mp4 URL Pattern: Not exposed; download via page buttons.
+Rate Limits/Required Headers: N/A
+Reliability Score: 2/10 (No API, static site; requires scraping individual pages, prone to changes).
+Coverr.co
+JSON/GraphQL/API Endpoints: REST API at https://api.coverr.co/videos (search, list, get video).
+Headers/Tokens/Query Patterns: Authorization: Bearer {api_key}; query params like ?api_key={key}.
+CDN Patterns for mp4 Delivery: storage.coverr.co (e.g., https://storage.coverr.co/videos/{id}?token={token}).
+Sitemap/RSS Feeds: Not detected in fetch.
+Headless CMS Detection: Custom API, no CMS indicators.
+GitHub Unofficial Wrappers: No repositories found.
+Working Endpoint URLs: https://api.coverr.co/videos?query=dog
+Example curl Request: curl -H "Authorization: Bearer YOUR_API_KEY" "https://api.coverr.co/videos?query=nature"
+Example JS fetch: fetch('https://api.coverr.co/videos?query=nature', { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }).then(r => r.json())
+Example Python Request: import requests; requests.get('https://api.coverr.co/videos?query=nature', headers={'Authorization': 'Bearer YOUR_API_KEY'}).json()
+How to Paginate: Use ?page=1&per_page=20
+How to Search by Keyword: ?query={keyword}
+Direct mp4 URL Pattern: urls.mp4 in response (signed URLs).
+Rate Limits/Required Headers: 1000/month staging, 500/min production; requires API key from team@coverr.co.
+Reliability Score: 9/10 (Official API, but key required; high uptime, scalable).
+Videvo.net / Freepik.com (merged)
+JSON/GraphQL/API Endpoints: REST API at https://api.freepik.com/v1/resources (search videos with filters={"type": "video"}).
+Headers/Tokens/Query Patterns: x-freepik-api-key header.
+CDN Patterns for mp4 Delivery: img.freepik.com for images; videos via available_formats.mp4 in response.
+Sitemap/RSS Feeds: Not detected.
+Headless CMS Detection: Custom API.
+GitHub Unofficial Wrappers: Multiple (e.g., FreepikPy, Unofficial-Image-api, freepik-mcp).
+Working Endpoint URLs: https://api.freepik.com/v1/resources?term=nature&filters[type]=video
+Example curl Request: curl -H "x-freepik-api-key: YOUR_KEY" "https://api.freepik.com/v1/resources?term=nature&filters[type]=video"
+Example JS fetch: fetch('https://api.freepik.com/v1/resources?term=nature&filters[type]=video', { headers: { 'x-freepik-api-key': 'YOUR_KEY' } }).then(r => r.json())
+Example Python Request: import requests; requests.get('https://api.freepik.com/v1/resources?term=nature&filters[type]=video', headers={'x-freepik-api-key': 'YOUR_KEY'}).json()
+How to Paginate: ?page=1&limit=20
+How to Search by Keyword: ?term={keyword}&filters[type]=video
+Direct mp4 URL Pattern: available_formats.mp4.items[].url
+Rate Limits/Required Headers: Pay-as-you-go; requires API key from dashboard.
+Reliability Score: 9/10 (Official API, merged from Videvo; extensive library).
+Mazwai.com (redirects to Freepik)
+Same as Videvo/Freepik above.
+Reliability Score: 9/10
+Lifeofvids.com
+JSON/GraphQL/API Endpoints: Failed to fetch; assumed no API.
+Reliability Score: 1/10 (Site inaccessible; likely no API).
+Splitshire.com
+JSON/GraphQL/API Endpoints: None; AI image/video generation site, not stock videos.
+Reliability Score: N/A (Not relevant).
+Pexels.com (discovered)
+JSON/GraphQL/API Endpoints: REST API at https://api.pexels.com/videos/search.
+Headers/Tokens/Query Patterns: Authorization: {api_key}.
+CDN Patterns for mp4 Delivery: player.vimeo.com (e.g., https://player.vimeo.com/external/...).
+Sitemap/RSS Feeds: Not detected.
+Headless CMS Detection: Custom API.
+GitHub Unofficial Wrappers: Multiple (e.g., pexels-javascript, PexelsDotNetSDK).
+Working Endpoint URLs: https://api.pexels.com/videos/search?query=nature
+Example curl Request: curl -H "Authorization: YOUR_API_KEY" "https://api.pexels.com/videos/search?query=nature"
+Example JS fetch: fetch('https://api.pexels.com/videos/search?query=nature', { headers: { 'Authorization': 'YOUR_API_KEY' } }).then(r => r.json())
+Example Python Request: import requests; requests.get('https://api.pexels.com/videos/search?query=nature', headers={'Authorization': 'YOUR_API_KEY'}).json()
+How to Paginate: ?page=1&per_page=15
+How to Search by Keyword: ?query={keyword}
+Direct mp4 URL Pattern: video_files[].link
+Rate Limits/Required Headers: 200/hour, 20k/month default; unlimited with attribution; requires API key.
+Reliability Score: 10/10 (Official API, massive library, high uptime).
+Videezy.com
+JSON/GraphQL/API Endpoints: None detected.
+Headers/Tokens/Query Patterns: N/A
+CDN Patterns for mp4 Delivery: Not exposed in fetch.
+Sitemap/RSS Feeds: Not detected.
+Headless CMS Detection: Custom (Eezy network).
+GitHub Unofficial Wrappers: No repositories found.
+Working Endpoint URLs: N/A
+Example curl Request: N/A
+Example JS fetch: N/A
+Example Python Request: N/A
+How to Paginate: Manual pagination on site.
+How to Search by Keyword: URL-based (e.g., /search?q=nature).
+Direct mp4 URL Pattern: Download via page.
+Rate Limits/Required Headers: N/A
+Reliability Score: 3/10 (No API, direct downloads; scraping required).

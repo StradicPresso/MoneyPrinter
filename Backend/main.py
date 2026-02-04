@@ -2,9 +2,17 @@ import os
 from utils import *
 from dotenv import load_dotenv
 import traceback
+import logging
 
 def colored(text, color):
     return text
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 # Load environment variables
 load_dotenv("../.env")
@@ -17,6 +25,8 @@ from video import *
 from search import *
 from uuid import uuid4
 from tiktokvoice import *
+from validators import validate_all_inputs
+from video_cache import get_video_cache, mark_video_used
 from flask_cors import CORS
 from youtube import upload_video
 from apiclient.errors import HttpError
@@ -49,71 +59,74 @@ def generate():
         global GENERATING
         GENERATING = True
 
-        # Clean
+        # Clean temp directories
         clean_dir("../temp/")
         clean_dir("../subtitles/")
 
-
-        # Parse JSON
+        # Parse and validate JSON
         data = request.get_json()
-        paragraph_number = int(data.get('paragraphNumber', 1))  # Default to 1 if not provided
-        ai_model = data.get('aiModel')  # Get the AI model selected by the user
-        n_threads = data.get('threads')  # Amount of threads to use for video generation
-        subtitles_position = data.get('subtitlesPosition')  # Position of the subtitles in the video
-        text_color = data.get('color') # Color of subtitle text
-
-        # Get 'useMusic' from the request data and default to False if not provided
-        use_music = data.get('useMusic', False)
-
-        # Get 'automateYoutubeUpload' from the request data and default to False if not provided
-        automate_youtube_upload = data.get('automateYoutubeUpload', False)
-
-        # Get the ZIP Url of the songs
-        songs_zip_url = data.get('zipUrl')
-
-        # Download songs
-        if use_music:
-            # Downloads a ZIP file containing popular TikTok Songs
-            if songs_zip_url:
-                fetch_songs(songs_zip_url)
-            else:
-                # Default to a ZIP file containing popular TikTok Songs
-                fetch_songs("https://filebin.net/2avx134kdibc4c3q/drive-download-20240209T180019Z-001.zip")
-
-        # Print little information about the video which is to be generated
-        print(colored("[Video to be generated]", "blue"))
-        print(colored("   Subject: " + data["videoSubject"], "blue"))
-        print(colored("   AI Model: " + ai_model, "blue"))  # Print the AI model being used
-        print(colored("   Custom Prompt: " + data["customPrompt"], "blue"))  # Print the AI model being used
-
-
-
-        if not GENERATING:
-            return jsonify(
-                {
-                    "status": "error",
-                    "message": "Video generation was cancelled.",
-                    "data": [],
-                }
-            )
         
-        voice = data["voice"]
-        voice_prefix = voice[:2]
+        # VALIDATE ALL INPUTS
+        is_valid, cleaned_data, error_msg = validate_all_inputs(data)
+        if not is_valid:
+            logger.error(f"Input validation failed: {error_msg}")
+            return jsonify({
+                "status": "error",
+                "message": f"Invalid input: {error_msg}",
+                "data": [],
+            }), 400
+        
+        # Use cleaned data
+        video_subject = cleaned_data['videoSubject']
+        ai_model = cleaned_data['aiModel']
+        paragraph_number = cleaned_data['paragraphNumber']
+        video_duration = cleaned_data['videoDuration']
+        n_threads = cleaned_data['threads']
+        subtitles_position = cleaned_data['subtitlesPosition']
+        text_color = cleaned_data['color']
+        use_music = cleaned_data['useMusic']
+        use_google_vision = cleaned_data['useGoogleVision']
+        automate_youtube_upload = cleaned_data['automateYoutubeUpload']
+        voice = cleaned_data['voice']
+        script_language = cleaned_data['scriptLanguage']
+        songs_zip_url = cleaned_data['zipUrl']
+        custom_prompt = cleaned_data['customPrompt']
 
 
-        if not voice:
-            print(colored("[!] No voice was selected. Defaulting to \"en_us_001\"", "yellow"))
-            voice = "en_us_001"
-            voice_prefix = voice[:2]
-
+        # Adjust paragraph number based on video duration for better content distribution
+        # For videos under 45s: keep user setting or default to 3
+        # For videos 45-90s: aim for 4-5 sections  
+        # For videos over 90s: aim for 5-6 sections
+        if video_duration < 45:
+            adjusted_paragraph_number = min(paragraph_number, 3)  # Max 3 sections for short videos
+        elif video_duration <= 90:
+            adjusted_paragraph_number = max(paragraph_number, 4)  # At least 4 sections for medium videos
+        else:
+            adjusted_paragraph_number = max(paragraph_number, 5)  # At least 5 sections for long videos
+            
+        if adjusted_paragraph_number != paragraph_number:
+            print(colored(f"📊 Adjusted sections from {paragraph_number} to {adjusted_paragraph_number} for {video_duration}s video", "cyan"))
 
         # Generate a script
-        script = generate_script(data["videoSubject"], paragraph_number, ai_model, voice, data["customPrompt"])  # Pass the AI model to the script generation
+        print(colored("🎬 Generating professional structured script (v2.0)...", "blue"))
+        structured_script = generate_structured_script(data["videoSubject"], adjusted_paragraph_number, ai_model, voice, data["customPrompt"], video_duration, script_language)
 
-        # Generate search terms
-        search_terms = get_search_terms(
-            data["videoSubject"], AMOUNT_OF_STOCK_VIDEOS, script, ai_model
-        )
+        # Extract plain text script for compatibility
+        script = "\n\n".join([section['text'] for section in structured_script.get('sections', [])])
+
+        # Generate section-specific search terms
+        print(colored("🎯 Generating section-specific search terms...", "blue"))
+        section_terms = get_section_specific_search_terms(structured_script, ai_model)
+
+        # Convert to flat list for compatibility with existing video search logic
+        all_search_terms = []
+        for terms in section_terms.values():
+            all_search_terms.extend(terms)
+
+        # Remove duplicates and limit to AMOUNT_OF_STOCK_VIDEOS
+        search_terms = list(set(all_search_terms))[:AMOUNT_OF_STOCK_VIDEOS]
+
+        print(colored(f"📋 Final search terms: {search_terms}", "cyan"))
 
         # Search for a video of the given search term
         video_urls = []
@@ -135,10 +148,40 @@ def generate():
                         "data": [],
                     }
                 )
-            found_urls = search_for_stock_videos(
+            
+            found_urls = []
+            
+            # Try Pexels first
+            pexels_urls = search_for_stock_videos(
                 search_term, os.getenv("PEXELS_API_KEY"), it, min_dur
             )
-            # Check for duplicates
+            found_urls.extend(pexels_urls)
+            
+            # If Pixabay API key is available, also try Pixabay
+            pixabay_key = os.getenv("PIXABAY_API_KEY")
+            if pixabay_key:
+                pixabay_urls = search_for_pixabay_videos(
+                    search_term, pixabay_key, it, min_dur
+                )
+                found_urls.extend(pixabay_urls)
+            
+            # If Coverr API key is available, also try Coverr
+            coverr_key = os.getenv("COVERR_API_KEY")
+            if coverr_key:
+                coverr_urls = search_for_coverr_videos(
+                    search_term, coverr_key, it, min_dur
+                )
+                found_urls.extend(coverr_urls)
+            
+            # If Freepik API key is available, also try Freepik
+            freepik_key = os.getenv("FREEPIK_API_KEY")
+            if freepik_key:
+                freepik_urls = search_for_freepik_videos(
+                    search_term, freepik_key, it, min_dur
+                )
+                found_urls.extend(freepik_urls)
+            
+            # Check for duplicates and add to video_urls
             for url in found_urls:
                 if url not in video_urls:
                     video_urls.append(url)
@@ -154,6 +197,46 @@ def generate():
                     "data": [],
                 }
             )
+
+        # 🎯 VERSION 2.0 PROFESSIONAL: Intelligent video-section matching
+        print(colored("🎬 Performing AI-powered video-section matching...", "blue"))
+
+        # Create a mapping of search terms to sections for intelligent matching
+        term_to_section = {}
+        for section_id, terms in section_terms.items():
+            for term in terms:
+                term_to_section[term] = section_id
+
+        # Group videos by their associated search terms/sections
+        section_videos = {}
+        for i, search_term in enumerate(search_terms):
+            if i < len(video_urls):
+                section_id = term_to_section.get(search_term, f"section_{(i % len(structured_script.get('sections', []))) + 1}")
+                if section_id not in section_videos:
+                    section_videos[section_id] = []
+                section_videos[section_id].append(video_urls[i])
+
+        # Use AI to match the best video for each section
+        final_video_matches = match_videos_to_sections(structured_script, section_terms, section_videos, ai_model)
+
+        # Reorder videos according to script sections
+        ordered_video_urls = []
+        for section in structured_script.get('sections', []):
+            section_id = section['id']
+            matched_video = final_video_matches.get(section_id)
+            if matched_video:
+                ordered_video_urls.append(matched_video)
+                print(colored(f"✓ Section {section_id}: {matched_video[:50]}...", "green"))
+            else:
+                # Fallback: use any available video
+                if video_urls:
+                    ordered_video_urls.append(video_urls[0])
+                    print(colored(f"⚠️ Section {section_id}: Using fallback video", "yellow"))
+
+        # Update video_urls with the intelligently ordered list
+        video_urls = ordered_video_urls[:AMOUNT_OF_STOCK_VIDEOS]  # Ensure we don't exceed the limit
+
+        print(colored(f"🎯 Final video lineup: {len(video_urls)} videos matched to {len(structured_script.get('sections', []))} sections", "green"))
             
         # Define video_paths
         video_paths = []
@@ -220,7 +303,7 @@ def generate():
         final_audio.write_audiofile(tts_path)
 
         try:
-            subtitles_path = generate_subtitles(audio_path=tts_path, sentences=sentences, audio_clips=paths, voice=voice_prefix)
+            subtitles_path = generate_subtitles(audio_path=tts_path, sentences=sentences, audio_clips=paths, voice=voice)
         except Exception as e:
             print(colored(f"[-] Error generating subtitles: {e}", "red"))
             subtitles_path = None
@@ -235,6 +318,17 @@ def generate():
         except Exception as e:
             print(colored(f"[-] Error generating final video: {e}", "red"))
             final_video_path = None
+
+        # Check if final_video_path is None and return error if it is
+        if final_video_path is None:
+            GENERATING = False
+            return jsonify(
+                {
+                    "status": "error",
+                    "message": "Failed to generate final video. Please check the error logs above.",
+                    "data": [],
+                }
+            )
 
         # Define metadata for the video, we will display this to the user, and use it for the YouTube upload
         title, description, keywords = generate_metadata(data["videoSubject"], script, ai_model)
